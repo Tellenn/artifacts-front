@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 // Server Action : le POST part du serveur Next vers le backend (même origine
 // côté navigateur ⇒ pas de CORS). Le backend cherche un marchand FIXE (hors
 // événement) vendant l'item, puis confie une mission HUMAN_ORDER à Aerith.
@@ -41,6 +43,9 @@ export async function submitMerchantBuy(
     .catch(() => null)) as MerchantMissionResponse | null;
 
   if (response.status === 202) {
+    // Purge le cache du catalogue (60 s) pour que le solde de devise et les
+    // quantités achetables se rafraîchissent dès le router.refresh() client.
+    revalidatePath("/merchant");
     return { ok: true, message: "Mission confiée à Aerith." };
   }
   return {
