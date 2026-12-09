@@ -6,6 +6,7 @@ import { GatheringTaskStatus } from "@/types/gathering";
 import { ArtifactsMap } from "@/types/map";
 import { MonsterData, ResourceData } from "@/types/tile-content";
 import { MerchantOffer } from "@/types/merchant";
+import { ActivityEntry } from "@/types/activity";
 
 // `API_URL` est lue à l'exécution (configurable au runtime Docker), car
 // l'appel ne se fait que côté serveur. `NEXT_PUBLIC_API_URL` reste un fallback
@@ -83,6 +84,23 @@ export async function fetchGatheringTasks(): Promise<GatheringTaskStatus[]> {
 export async function fetchMerchantOffers(): Promise<MerchantOffer[]> {
   const response = await fetch(`${API_BASE}/merchant/offers`, {
     next: { revalidate: 60 },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Historique d'activité de l'équipage (logs de compte captés par le listener
+ * temps réel et stockés en base). Revalidation courte : le flux bouge en
+ * continu quand les boucles tournent.
+ */
+export async function fetchActivityHistory(limit = 200): Promise<ActivityEntry[]> {
+  const response = await fetch(`${API_BASE}/report/history?limit=${limit}`, {
+    next: { revalidate: 10 },
   });
 
   if (!response.ok) {
