@@ -91,17 +91,17 @@ export function CharacterCard({ character, neighborhood, tileContents }: Charact
           </div>
         )}
 
-        {/* Position + mini-carte + cooldown */}
-        <div className="flex items-center gap-3 text-xs text-gray-400">
-          <MiniMap neighborhood={neighborhood} contents={tileContents} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {/* Position + mini-carte, cooldown juste en dessous */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-3 text-xs text-gray-400">
+            <MiniMap neighborhood={neighborhood} contents={tileContents} />
             <span className="whitespace-nowrap tabular-nums">
               📍 ({character.x}, {character.y})
             </span>
-            {/* Hauteur réservée : la tâche ne saute pas quand le cooldown disparaît. */}
-            <div className="min-h-7">
-              <CooldownTimer expiration={character.cooldownExpiration} />
-            </div>
+          </div>
+          {/* Hauteur réservée : la tâche ne saute pas quand le cooldown disparaît. */}
+          <div className="min-h-7">
+            <CooldownTimer expiration={character.cooldownExpiration} />
           </div>
         </div>
 
