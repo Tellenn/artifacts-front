@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { ArtifactsCharacter } from "@/types/character";
 import { useLiveCharacters } from "@/lib/realtime";
+import { useStreamCharacters } from "@/lib/report-stream";
 
 /** Doit refléter la grille de la page carte : cases de 3.5rem, gap de 0.125rem. */
 const CELL_SIZE_REM = 3.5;
@@ -10,7 +11,7 @@ const CELL_GAP_REM = 0.125;
 const CELL_PITCH_REM = CELL_SIZE_REM + CELL_GAP_REM;
 
 interface MapCharacterMarkersProps {
-  /** Snapshot serveur — écrasé par personnage dès que la WSS fournit du plus frais. */
+  /** Snapshot serveur — écrasé par personnage dès qu'un canal temps réel fournit du plus frais. */
   initialCharacters: ArtifactsCharacter[];
   activeLayer: string;
   minX: number;
@@ -28,10 +29,15 @@ export function MapCharacterMarkers({
   minY,
 }: MapCharacterMarkersProps) {
   const liveCharacters = useLiveCharacters();
+  const streamedCharacters = useStreamCharacters();
 
   const markers = useMemo(() => {
     const byName = new Map(initialCharacters.map((c) => [c.name, c]));
     for (const [name, character] of Object.entries(liveCharacters)) {
+      byName.set(name, character);
+    }
+    // Le flux SSE du backend est la source la plus fraîche : il gagne.
+    for (const [name, character] of Object.entries(streamedCharacters)) {
       byName.set(name, character);
     }
 
@@ -44,7 +50,7 @@ export function MapCharacterMarkers({
       byCell.set(key, cell);
     }
     return [...byCell.values()];
-  }, [initialCharacters, liveCharacters, activeLayer]);
+  }, [initialCharacters, liveCharacters, streamedCharacters, activeLayer]);
 
   return (
     <>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArtifactsCharacter, CHARACTER_META, ROLE_COLORS, ROLE_LABELS } from "@/types/character";
 import { useLiveCharacter } from "@/lib/realtime";
+import { useStreamCharacter } from "@/lib/report-stream";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-widest mb-3">{children}</h2>;
@@ -64,14 +65,15 @@ function ElementRow({ label, atk, dmg, res }: { label: string; atk: number; dmg:
 }
 
 interface CharacterDetailProps {
-  /** Snapshot serveur — remplacé par l'état WSS dès le premier account_log. */
+  /** Snapshot serveur — remplacé par le flux SSE puis par le WSS jeu. */
   initialCharacter: ArtifactsCharacter;
   objective?: string;
 }
 
 export function CharacterDetail({ initialCharacter, objective }: CharacterDetailProps) {
+  const streamed = useStreamCharacter(initialCharacter.name);
   const live = useLiveCharacter(initialCharacter.name);
-  const character = live ?? initialCharacter;
+  const character = streamed ?? live ?? initialCharacter;
 
   const meta = CHARACTER_META[character.name];
   const role = meta?.role ?? "fighter";

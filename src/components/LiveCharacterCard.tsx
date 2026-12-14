@@ -6,6 +6,7 @@ import { ArtifactsMap } from "@/types/map";
 import { TileContentInfo } from "@/types/tile-content";
 import { CharacterCard } from "@/components/CharacterCard";
 import { useLiveCharacter } from "@/lib/realtime";
+import { useStreamCharacter } from "@/lib/report-stream";
 import { loadAllMapsClient } from "@/lib/maps-client";
 import { resolveTileContentsClient } from "@/lib/tile-content-client";
 import { buildMapLookup, getNeighborhood, MapLookup } from "@/lib/maps";
@@ -20,8 +21,9 @@ interface LiveCharacterCardProps {
 
 /**
  * CharacterCard alimentée par le temps réel : l'état du personnage vient du
- * store WSS dès qu'un account_log arrive, et la mini-carte est recalculée en
- * local (cartes publiques chargées une fois côté client).
+ * flux SSE du backend dès qu'un snapshot arrive, puis du WSS jeu, puis du
+ * snapshot serveur ; la mini-carte est recalculée en local (cartes publiques
+ * chargées une fois côté client).
  */
 export function LiveCharacterCard({
   character,
@@ -29,8 +31,10 @@ export function LiveCharacterCard({
   neighborhood,
   tileContents,
 }: LiveCharacterCardProps) {
+  const streamed = useStreamCharacter(character.name);
   const live = useLiveCharacter(character.name);
-  const current = live ?? character;
+  const freshest = streamed ?? live;
+  const current = freshest ?? character;
 
   const [mapLookup, setMapLookup] = useState<MapLookup | null>(null);
   useEffect(() => {
@@ -44,9 +48,9 @@ export function LiveCharacterCard({
   }, []);
 
   const currentNeighborhood = useMemo(() => {
-    if (!live || !mapLookup) return neighborhood;
-    return getNeighborhood(mapLookup, live.x, live.y, live.layer);
-  }, [live, mapLookup, neighborhood]);
+    if (!freshest || !mapLookup) return neighborhood;
+    return getNeighborhood(mapLookup, freshest.x, freshest.y, freshest.layer);
+  }, [freshest, mapLookup, neighborhood]);
 
   // Contenus de tuiles découverts en se déplaçant, fusionnés au snapshot serveur.
   const [extraContents, setExtraContents] = useState<Record<string, TileContentInfo>>({});

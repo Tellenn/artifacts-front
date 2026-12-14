@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRealtimeStatus } from "@/lib/realtime";
+import { useReportStreamStatus } from "@/lib/report-stream";
 
 interface NavItem {
   href: string;
@@ -28,9 +29,11 @@ function isActive(item: NavItem, pathname: string): boolean {
   return item.match.some((prefix) => pathname.startsWith(prefix));
 }
 
-/** Pastille d'état du temps réel WSS — remplace le libellé de polling quand actif. */
+/** Pastille d'état du temps réel : le flux SSE backend prime, sinon le WSS jeu. */
 function RealtimeIndicator() {
-  const status = useRealtimeStatus();
+  const realtime = useRealtimeStatus();
+  const stream = useReportStreamStatus();
+  const status = stream !== "off" ? stream : realtime;
 
   if (status === "off") {
     return (

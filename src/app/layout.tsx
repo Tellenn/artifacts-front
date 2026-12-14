@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { NavBar } from "@/components/NavBar";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { RealtimeBoot } from "@/components/RealtimeBoot";
+import { ReportStreamBoot } from "@/components/ReportStreamBoot";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -34,6 +35,7 @@ export default function RootLayout({
         <NavBar />
         <AutoRefresh />
         <RealtimeBoot />
+        <ReportStreamBoot />
         {/* pb : dégage la tab bar mobile fixée en bas */}
         <div className="flex-1 pb-16 md:pb-0">{children}</div>
       </body>
