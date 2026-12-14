@@ -2,21 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  MerchantActionResult,
-  submitMerchantBuy,
-} from "@/app/merchant/actions";
-import { MerchantOffer } from "@/types/merchant";
+import { MerchantActionResult, submitMerchantBuy } from "@/app/merchant/actions";
+import { MerchantOfferView } from "@/types/merchant";
 
 function currencyLabel(currency: string): string {
   return currency === "gold" ? "or" : currency;
 }
 
-function offerKey(offer: MerchantOffer): string {
+function offerKey(offer: MerchantOfferView): string {
   return `${offer.code}-${offer.npc}`;
 }
 
-export function MerchantCatalog({ offers }: { offers: MerchantOffer[] }) {
+export function MerchantCatalog({ offers }: { offers: MerchantOfferView[] }) {
   const router = useRouter();
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [pendingKey, setPendingKey] = useState<string | null>(null);
@@ -24,7 +21,7 @@ export function MerchantCatalog({ offers }: { offers: MerchantOffer[] }) {
     (MerchantActionResult & { code: string }) | null
   >(null);
 
-  async function handleBuy(offer: MerchantOffer) {
+  async function handleBuy(offer: MerchantOfferView) {
     const key = offerKey(offer);
     const quantity = Number(quantities[key] ?? "1");
     if (!Number.isInteger(quantity) || quantity <= 0) {
@@ -37,7 +34,7 @@ export function MerchantCatalog({ offers }: { offers: MerchantOffer[] }) {
     }
 
     setPendingKey(key);
-    const outcome = await submitMerchantBuy(offer.code, quantity);
+    const outcome = await submitMerchantBuy(offer.npc, offer.code, quantity);
     setPendingKey(null);
     setFeedback({ code: offer.code, ...outcome });
     if (outcome.ok) {
@@ -65,31 +62,31 @@ export function MerchantCatalog({ offers }: { offers: MerchantOffer[] }) {
           <tbody>
             {offers.map((offer) => {
               const key = offerKey(offer);
-              const soldOut = offer.affordable <= 0;
+              const soldOut = offer.affordable !== null && offer.affordable <= 0;
               const pending = pendingKey === key;
               return (
                 <tr key={key} className="border-t border-gray-800">
                   <td className="py-1.5 pr-4 font-mono">{offer.code}</td>
                   <td className="py-1.5 pr-4 text-gray-400">{offer.npc}</td>
                   <td className="py-1.5 pr-4 font-mono text-amber-300">
-                    {offer.price} {currencyLabel(offer.currency)}
+                    {offer.buyPrice} {currencyLabel(offer.currency)}
                   </td>
                   <td className="py-1.5 pr-4 font-mono">
-                    {offer.currencyInBank} {currencyLabel(offer.currency)}
+                    {offer.currencyInBank ?? "?"} {currencyLabel(offer.currency)}
                   </td>
                   <td
                     className={`py-1.5 pr-4 font-mono ${
                       soldOut ? "text-gray-600" : "text-emerald-400"
                     }`}
                   >
-                    {offer.affordable}
+                    {offer.affordable ?? "?"}
                   </td>
                   <td className="py-1.5">
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
                         min={1}
-                        max={offer.affordable}
+                        max={offer.affordable ?? undefined}
                         value={quantities[key] ?? "1"}
                         onChange={(event) =>
                           setQuantities((current) => ({

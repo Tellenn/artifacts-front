@@ -84,3 +84,81 @@ raids, événements) restent tant que le flux backend ne les couvre pas.
 - `npm run build` et `npm run lint` passent.
 - Reste à vérifier en live (backend SSE démarré) : reconnexion après
   redémarrage, double onglet, et rendu visuel des écrans branchés.
+
+---
+
+# Migration vers la nouvelle API backend
+
+Comparaison complète et plan détaillé : [backend-api-migration.md](backend-api-migration.md).
+Le backend `artifacts-client` n'expose plus `/characters`, `/bank`,
+`/merchant`, `/grand-exchange` : lecture sur `/report/*`, écriture sur
+`/commands/*`, simulation sur `/simulation/*`.
+
+## 6. Lectures REST (`/report`)
+
+**Statut :** fait (lint + build ; validation live à refaire backend démarré)
+
+- `fetchCharacters` → `GET /report/characters` (`CharacterStatus[]`,
+  camelCase : `maxHp`, `taskType`, `skills`…) : adapter le type et les écrans
+  dashboard/détail (le SSE garde le snapshot complet).
+- `fetchBankItems` → `GET /report/bank` (`{code, quantity}[]`) : joindre les
+  métadonnées du catalogue d'items publiques pour la recherche/filtres.
+- `fetchGatheringTasks` → `GET /report/queue` (`WorkChunkView[]`) : refonte de
+  la page Tâches autour des chunks (`OPEN`/`LOCKED`, `banked`, `claimedBy`).
+- `fetchMerchantOffers` → `GET /report/merchant-items` (paginé,
+  `buyPrice`/`sellPrice`, plus de `currencyInBank`/`affordable` calculés).
+- `fetchActivityHistory` : chemin inchangé (`GET /report/history`), vérifier
+  la sérialisation d'`Instant`.
+- `fetchObjectives` et `fetchBankDetails` : **aucun remplacement** backend →
+  retirer les affichages, ou suivre l'ajout d'endpoints (objectifs, or/slots).
+
+## 7. Écritures (`/commands`)
+
+**Statut :** fait (lint + build ; validation live à refaire backend démarré)
+
+- `POST /merchant/buy` → `POST /commands/merchant-buy {npc, code, quantity}`.
+- `POST /grand-exchange/{buy,sell,cancel}` →
+  `POST /commands/grand-exchange {action, ...}` :
+  `CREATE_BUY` / `CREATE_SELL` / `CANCEL`, plus `BUY` / `FILL` branchés par
+  ordre individuel (« Prendre » une vente, « Vendre » à une demande d'achat).
+- Les réponses sont des `ManualTaskReport` (`id`, `state`,
+  `QUEUED → RUNNING → DONE/FAILED`, `detail`) : conserver l'`id` et attendre
+  le résultat via `GET /commands/manual/{id}?wait=true`.
+
+## 8. Nouvelles surfaces backend
+
+**Statut :** fait (lint + build ; validation live à refaire backend démarré)
+
+- Page **`/ops`** : `/report/status` (boucles), `/report/raids` (raid en cours),
+  `/report/events` (flux monde + événements actifs), `/report/errors`
+  (diagnostic détaillé, stack traces incluses).
+- Page **`/commands`** : panneau des ordres manuels (`/commands/manual`,
+  annulation `DELETE /commands/manual/{id}`) et commandes manuelles
+  gather/fight/group-up/grind/merchant-sell.
+- Simulateur local (`POST /simulation/local`) intégré à `/commands` :
+  personnage, monstre, runs, graine, journal de la bataille d'exemple.
+- `NavBar` : entrées Ops et Ordres ; la tab bar mobile devient scrollable.
+
+## 9. Décisions backend
+
+**Statut :** fait
+
+- **Détail personnage complet : oui** → `GET /report/characters/{name}` (même
+  forme snake_case que le SSE) est consommé par la page détail.
+- **Or de banque : oui** → `gold` est inclus dans `GET /report/bank`, affiché
+  sur /bank et utilisé pour l'« Achetable » du marchand.
+- **Catalogue d'items : oui** → `GET /report/items` sert le cache Mongo du
+  backend ; le front ne passe plus par l'API publique pour les métadonnées de
+  banque.
+- **Objectifs de personnage : nouvel endpoint backend** → planifié dans
+  `artifacts-client` (roadmap #23), voir §10.
+
+## 10. Objectifs de personnages (en attente backend #23)
+
+**Statut :** bloqué (backend)
+
+- Le backend planifie un `ObjectiveTracker` + `GET /report/objectives` (et le
+  label par boucle dans `/report/status`) pour remplacer l'ancien
+  `GET /characters/objectives`.
+- Au retour de l'endpoint : réintroduire la ligne objectif sur les cartes et le
+  détail, via le même map `{name: label}` qu'avant.

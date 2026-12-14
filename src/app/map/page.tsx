@@ -4,8 +4,8 @@ import { resolveTileContents } from "@/lib/tile-content";
 import { buildMapLookup } from "@/lib/maps";
 import { MapTile } from "@/components/MapTile";
 import { MapCharacterMarkers } from "@/components/MapCharacterMarkers";
-import { ArtifactsCharacter } from "@/types/character";
 import { ArtifactsMap } from "@/types/map";
+import { CharacterStatus } from "@/types/character";
 import { tileContentKey } from "@/types/tile-content";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +56,7 @@ export default async function MapPage({ searchParams }: PageProps) {
 
   const [maps, characters] = await Promise.all([
     fetchAllMaps(),
-    fetchCharacters().catch(() => [] as ArtifactsCharacter[]),
+    fetchCharacters().catch(() => [] as CharacterStatus[]),
   ]);
 
   if (maps.length === 0) {

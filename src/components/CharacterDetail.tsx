@@ -65,12 +65,11 @@ function ElementRow({ label, atk, dmg, res }: { label: string; atk: number; dmg:
 }
 
 interface CharacterDetailProps {
-  /** Snapshot serveur — remplacé par le flux SSE puis par le WSS jeu. */
+  /** Snapshot serveur (`/report/characters/{name}`) — remplacé par le flux SSE puis le WSS jeu. */
   initialCharacter: ArtifactsCharacter;
-  objective?: string;
 }
 
-export function CharacterDetail({ initialCharacter, objective }: CharacterDetailProps) {
+export function CharacterDetail({ initialCharacter }: CharacterDetailProps) {
   const streamed = useStreamCharacter(initialCharacter.name);
   const live = useLiveCharacter(initialCharacter.name);
   const character = streamed ?? live ?? initialCharacter;
@@ -97,12 +96,6 @@ export function CharacterDetail({ initialCharacter, objective }: CharacterDetail
           </span>
           <span className="ml-auto text-amber-400 font-bold">Niv. {character.level}</span>
         </div>
-        {objective && (
-          <div className="mt-2 flex items-center gap-2 text-sm text-gray-300">
-            <span className="text-violet-400">🎯</span>
-            <span className="italic">{objective}</span>
-          </div>
-        )}
       </header>
 
       <div className="max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

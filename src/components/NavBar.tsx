@@ -21,6 +21,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/history", label: "Historique", icon: "📜", match: [] },
   { href: "/grand-exchange", label: "Grand Exchange", icon: "📈", match: [] },
   { href: "/merchant", label: "Marchand", icon: "🛒", match: [] },
+  { href: "/ops", label: "Ops", icon: "🛠️", match: [] },
+  { href: "/commands", label: "Ordres", icon: "🎮", match: [] },
   { href: "/settings", label: "Réglages", icon: "⚙️", match: [] },
 ];
 
@@ -96,13 +98,13 @@ export function NavBar() {
         aria-label="Navigation principale"
         className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-gray-800 bg-gray-950/95 backdrop-blur"
       >
-        <div className="grid grid-cols-8">
+        <div className="flex overflow-x-auto">
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={isActive(item, pathname) ? "page" : undefined}
-              className={`flex flex-col items-center gap-0.5 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] text-xs ${
+              className={`flex min-w-16 flex-1 shrink-0 flex-col items-center gap-0.5 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] text-xs ${
                 isActive(item, pathname) ? "text-white" : "text-gray-500"
               }`}
             >

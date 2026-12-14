@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { fetchCharacters, fetchObjectives } from "@/lib/api";
+import { BackendHttpError, fetchCharacterDetail } from "@/lib/api";
 import { ArtifactsCharacter } from "@/types/character";
 import { CharacterDetail } from "@/components/CharacterDetail";
 
@@ -11,20 +11,14 @@ interface PageProps {
 
 export default async function CharacterDetailPage({ params }: PageProps) {
   const { name } = await params;
-  const [characters, objectives] = await Promise.all([
-    fetchCharacters(),
-    fetchObjectives().catch(() => ({} as Record<string, string>)),
-  ]);
-  const character: ArtifactsCharacter | undefined = characters.find(
-    (c) => c.name.toLowerCase() === decodeURIComponent(name).toLowerCase()
-  );
 
-  if (!character) notFound();
+  let character: ArtifactsCharacter;
+  try {
+    character = await fetchCharacterDetail(decodeURIComponent(name));
+  } catch (e) {
+    if (e instanceof BackendHttpError && e.status === 404) notFound();
+    throw e;
+  }
 
-  return (
-    <CharacterDetail
-      initialCharacter={character}
-      objective={objectives[character.name]}
-    />
-  );
+  return <CharacterDetail initialCharacter={character} />;
 }

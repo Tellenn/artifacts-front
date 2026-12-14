@@ -1,17 +1,40 @@
 import { MerchantCatalog } from "@/components/MerchantCatalog";
-import { fetchMerchantOffers } from "@/lib/api";
-import { MerchantOffer } from "@/types/merchant";
+import { ManualOrdersPanel } from "@/components/ManualOrdersPanel";
+import { fetchBank, fetchMerchantItems, fetchMerchantReports } from "@/lib/api";
+import { MerchantOfferView } from "@/types/merchant";
+import { ManualTaskReport } from "@/types/manual-task";
 
 export const metadata = { title: "Marchand — Artifacts MMO" };
 
 export default async function MerchantPage() {
-  let offers: MerchantOffer[] = [];
+  let offers: MerchantOfferView[] = [];
   let failed = false;
   try {
-    offers = await fetchMerchantOffers();
+    const [items, bank] = await Promise.all([
+      fetchMerchantItems(),
+      fetchBank().catch(() => null),
+    ]);
+    const balances = new Map(
+      (bank?.items ?? []).map((stack) => [stack.code, stack.quantity]),
+    );
+
+    offers = items.flatMap((item) => {
+      if (item.buyPrice === null) return [];
+      const currencyInBank =
+        item.currency === "gold"
+          ? bank?.gold ?? null
+          : balances.get(item.currency) ?? 0;
+      const affordable =
+        currencyInBank === null
+          ? null
+          : Math.floor(currencyInBank / item.buyPrice);
+      return [{ ...item, buyPrice: item.buyPrice, currencyInBank, affordable }];
+    });
   } catch {
     failed = true;
   }
+
+  const reports: ManualTaskReport[] = await fetchMerchantReports().catch(() => []);
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -40,6 +63,18 @@ export default async function MerchantPage() {
         ) : (
           <MerchantCatalog offers={offers} />
         )}
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-300">
+            Ordres d&apos;achat récents
+          </h2>
+          <p className="text-xs text-gray-500">
+            File manuelle filtrée sur les achats marchand.
+          </p>
+        </div>
+        <ManualOrdersPanel reports={reports} />
       </section>
     </main>
   );

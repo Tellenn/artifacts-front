@@ -1,64 +1,66 @@
 "use server";
 
-// Server Actions : le POST part du serveur Next vers le backend (même origine
-// côté navigateur), ce qui évite tout souci CORS. Le backend assigne une mission
-// HUMAN_ORDER à Aerith puis répond 202 (acceptée) / 409 (refusée+raison) / 400.
+import { runCommand } from "@/lib/commands";
+import { GeAction } from "@/types/manual-task";
 
-const API_BASE =
-  process.env.API_URL ??
-  process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:8888";
+// Server Actions : le POST part du serveur Next vers le backend (même origine
+// côté navigateur), ce qui évite tout souci CORS. Toutes les actions passent
+// par `POST /commands/grand-exchange` ({action, ...}) et renvoient un
+// ManualTaskReport : la voie manuelle exécute l'ordre via Aerith.
 
 export interface GeActionResult {
   ok: boolean;
   message: string;
 }
 
-interface GeMissionResponse {
-  status: string;
-  reason?: string;
+interface GeCommandBody {
+  action: GeAction;
+  orderId?: string;
+  code?: string;
+  quantity?: number;
+  price?: number;
 }
 
-async function postGe(path: string, body: unknown): Promise<GeActionResult> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}/grand-exchange/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
-  } catch {
-    return { ok: false, message: "Backend injoignable." };
-  }
-
-  const payload = (await response.json().catch(() => null)) as GeMissionResponse | null;
-
-  if (response.status === 202) {
-    return { ok: true, message: "Mission confiée à Aerith." };
-  }
-  return {
-    ok: false,
-    message: payload?.reason ?? `Refusé (${response.status}).`,
-  };
+async function postGe(body: GeCommandBody): Promise<GeActionResult> {
+  const outcome = await runCommand("/commands/grand-exchange", body);
+  return { ok: outcome.ok, message: outcome.message };
 }
 
+/** Place un ordre d'achat au prix unitaire donné (CREATE_BUY). */
 export async function submitBuy(
   code: string,
   quantity: number,
   maxUnitPrice: number,
 ): Promise<GeActionResult> {
-  return postGe("buy", { code, quantity, maxUnitPrice });
+  return postGe({ action: "CREATE_BUY", code, quantity, price: maxUnitPrice });
 }
 
+/** Place un ordre de vente depuis le stock de la banque (CREATE_SELL). */
 export async function submitSell(
   code: string,
   quantity: number,
   unitPrice: number,
 ): Promise<GeActionResult> {
-  return postGe("sell", { code, quantity, unitPrice });
+  return postGe({ action: "CREATE_SELL", code, quantity, price: unitPrice });
 }
 
+/** Annule un ordre existant (CANCEL). */
 export async function submitCancel(orderId: string): Promise<GeActionResult> {
-  return postGe("cancel", { orderId });
+  return postGe({ action: "CANCEL", orderId });
+}
+
+/** Prend une vente existante, au prix de l'ordre (BUY). */
+export async function submitTakeOrder(
+  orderId: string,
+  quantity: number,
+): Promise<GeActionResult> {
+  return postGe({ action: "BUY", orderId, quantity });
+}
+
+/** Vend à une demande d'achat existante, au prix de l'ordre (FILL). */
+export async function submitFillOrder(
+  orderId: string,
+  quantity: number,
+): Promise<GeActionResult> {
+  return postGe({ action: "FILL", orderId, quantity });
 }

@@ -101,6 +101,32 @@ export interface ArtifactsCharacter {
   effects: Effect[];
 }
 
+/**
+ * Miroir de CharacterStatus (backend, `GET /report/characters`) : vue réduite
+ * d'un personnage, sérialisée en camelCase par Jackson. Le flux SSE
+ * (`/report/stream`) continue d'envoyer le `Character` complet ci-dessus.
+ */
+export interface CharacterStatus {
+  name: string;
+  /** Rôle de l'équipage, en majuscules côté backend (ex. "MINER"). */
+  role: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  x: number;
+  y: number;
+  layer: string;
+  gold: number;
+  wisdom: number;
+  task: string;
+  taskType: string;
+  taskProgress: number;
+  taskTotal: number;
+  inventory: InventorySlot[];
+  /** Niveaux de récolte/artisanat, indexés par nom de skill. */
+  skills: Record<string, number>;
+}
+
 export type CharacterRole = "crafter" | "fighter" | "alchemist" | "miner" | "woodworker";
 
 export interface CharacterMeta {

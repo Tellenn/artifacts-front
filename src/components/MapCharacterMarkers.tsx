@@ -10,9 +10,12 @@ const CELL_SIZE_REM = 3.5;
 const CELL_GAP_REM = 0.125;
 const CELL_PITCH_REM = CELL_SIZE_REM + CELL_GAP_REM;
 
+/** Champs strictement nécessaires au marqueur : `CharacterStatus` y satisfait. */
+type MarkerCharacter = Pick<ArtifactsCharacter, "name" | "x" | "y" | "layer">;
+
 interface MapCharacterMarkersProps {
   /** Snapshot serveur — écrasé par personnage dès qu'un canal temps réel fournit du plus frais. */
-  initialCharacters: ArtifactsCharacter[];
+  initialCharacters: MarkerCharacter[];
   activeLayer: string;
   minX: number;
   minY: number;

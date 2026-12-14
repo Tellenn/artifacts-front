@@ -15,6 +15,7 @@ import {
   getMyOrders,
   getSaleHistory,
   invalidateGeCache,
+  searchBuyOrders,
   searchSellOrders,
 } from "@/lib/ge-client";
 import { readApiKeyCookieClient } from "@/lib/api-key";
@@ -23,12 +24,15 @@ import {
   GeActionResult,
   submitBuy,
   submitCancel,
+  submitFillOrder,
   submitSell,
+  submitTakeOrder,
 } from "@/app/grand-exchange/actions";
 
 interface SearchResult {
   code: string;
   orders: GeOrder[];
+  buyOrders: GeOrder[];
   sales: GeSale[];
 }
 
@@ -61,12 +65,13 @@ export function GrandExchangeBrowser() {
       setError(null);
     }
     try {
-      const [orders, sales] = await Promise.all([
+      const [orders, buyOrders, sales] = await Promise.all([
         searchSellOrders(code),
+        searchBuyOrders(code),
         getSaleHistory(code),
       ]);
       currentCode.current = code;
-      setResult({ code, orders, sales });
+      setResult({ code, orders, buyOrders, sales });
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Recherche impossible.");
@@ -371,7 +376,23 @@ function SearchPanel({
 
       <PriceHistory sales={result.sales} />
 
-      {result.orders.length > 0 && <OrdersTable orders={result.orders} />}
+      {result.orders.length > 0 && (
+        <OrdersTable
+          title="Ventes"
+          orders={result.orders}
+          mode="take"
+          onDone={onBought}
+        />
+      )}
+
+      {result.buyOrders.length > 0 && (
+        <OrdersTable
+          title="Demandes d'achat"
+          orders={result.buyOrders}
+          mode="fill"
+          onDone={onBought}
+        />
+      )}
 
       <BuyForm
         code={result.code}
@@ -382,29 +403,114 @@ function SearchPanel({
   );
 }
 
-function OrdersTable({ orders }: { orders: GeOrder[] }) {
+function OrdersTable({
+  title,
+  orders,
+  mode,
+  onDone,
+}: {
+  title: string;
+  orders: GeOrder[];
+  mode: "take" | "fill";
+  onDone: () => void;
+}) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-gray-500">
-            <th className="py-1.5 pr-4 font-medium">Prix unité</th>
-            <th className="py-1.5 pr-4 font-medium">Quantité</th>
-            <th className="py-1.5 font-medium">Vendeur</th>
-          </tr>
-        </thead>
-        <tbody>
-          {orders.map((order) => (
-            <tr key={order.id} className="border-t border-gray-800">
-              <td className="py-1.5 pr-4 font-mono text-amber-300">
-                {order.price}
-              </td>
-              <td className="py-1.5 pr-4 font-mono">{order.quantity}</td>
-              <td className="py-1.5 text-gray-400">{order.account}</td>
+    <div className="space-y-1.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+        {title}
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-gray-500">
+              <th className="py-1.5 pr-4 font-medium">Prix unité</th>
+              <th className="py-1.5 pr-4 font-medium">Quantité</th>
+              <th className="py-1.5 pr-4 font-medium">Compte</th>
+              <th className="py-1.5 font-medium">Action</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {orders.map((order) => (
+              <tr key={order.id} className="border-t border-gray-800">
+                <td className="py-1.5 pr-4 font-mono text-amber-300">
+                  {order.price}
+                </td>
+                <td className="py-1.5 pr-4 font-mono">{order.quantity}</td>
+                <td className="py-1.5 pr-4 text-gray-400">{order.account}</td>
+                <td className="py-1.5">
+                  <OrderAction order={order} mode={mode} onDone={onDone} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Action d'un ordre individuel : prendre une vente (BUY) ou vendre à une demande (FILL). */
+function OrderAction({
+  order,
+  mode,
+  onDone,
+}: {
+  order: GeOrder;
+  mode: "take" | "fill";
+  onDone: () => void;
+}) {
+  const [quantity, setQuantity] = useState(String(order.quantity));
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<GeActionResult | null>(null);
+
+  async function handle() {
+    const qty = Number(quantity);
+    if (!Number.isInteger(qty) || qty <= 0 || qty > order.quantity) {
+      setResult({ ok: false, message: `Quantité invalide (1–${order.quantity}).` });
+      return;
+    }
+
+    setPending(true);
+    const outcome =
+      mode === "take"
+        ? await submitTakeOrder(order.id, qty)
+        : await submitFillOrder(order.id, qty);
+    setPending(false);
+    setResult(outcome);
+    if (outcome.ok) {
+      invalidateGeCache();
+      onDone();
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1.5">
+        <input
+          type="number"
+          min={1}
+          max={order.quantity}
+          value={quantity}
+          onChange={(event) => setQuantity(event.target.value)}
+          aria-label={`Quantité pour l'ordre ${order.id}`}
+          className="w-20 rounded-lg border border-gray-700 bg-gray-950 px-2 py-1 text-sm focus:border-gray-500 focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={handle}
+          disabled={pending}
+          className="rounded-lg border border-gray-700 px-3 py-1 text-xs text-gray-300 transition-colors hover:border-emerald-500 hover:text-emerald-300 disabled:opacity-40"
+        >
+          {pending ? "…" : mode === "take" ? "Prendre" : "Vendre"}
+        </button>
+      </div>
+      {result && (
+        <span
+          className={`text-xs ${result.ok ? "text-emerald-400" : "text-red-400"}`}
+        >
+          {result.message}
+        </span>
+      )}
     </div>
   );
 }
@@ -512,15 +618,15 @@ function BuyForm({
       onSubmit={handleBuy}
       className="flex flex-wrap items-end gap-2 border-t border-gray-800 pt-4"
     >
-      <span className="text-sm font-medium text-gray-300">Acheter</span>
+      <span className="text-sm font-medium text-gray-300">Placer un ordre d&apos;achat</span>
       <NumberField label="Quantité" value={quantity} onChange={setQuantity} />
       <NumberField
-        label="Prix max / unité"
+        label="Prix / unité"
         value={maxUnitPrice}
         onChange={setMaxUnitPrice}
         placeholder={suggestedPrice ? String(suggestedPrice) : undefined}
       />
-      <SubmitButton pending={pending}>Acheter</SubmitButton>
+      <SubmitButton pending={pending}>Placer</SubmitButton>
       <ActionMessage result={result} />
     </form>
   );

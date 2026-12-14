@@ -1,29 +1,68 @@
-import { fetchCharacters, fetchGatheringTasks } from "@/lib/api";
+import { fetchCharacters, fetchGatheringTasks, fetchResource } from "@/lib/api";
 import {
-  GatheringTaskStatus,
   SKILL_FALLBACK_ICON,
   SKILL_ICONS,
+  WorkChunk,
 } from "@/types/gathering";
 import {
-  ArtifactsCharacter,
+  CharacterStatus,
   CHARACTER_META,
   ROLE_COLORS,
 } from "@/types/character";
 
 export const dynamic = "force-dynamic";
 
+/** Chunks d'un même matériau, agrégés pour l'affichage. */
+interface QueueGroup {
+  itemCode: string;
+  chunks: WorkChunk[];
+  target: number;
+  banked: number;
+  reserved: number;
+  skill: string | null;
+}
+
 export default async function TasksPage() {
-  let pool: GatheringTaskStatus[] = [];
-  let characters: ArtifactsCharacter[] = [];
+  let groups: QueueGroup[] = [];
+  let characters: CharacterStatus[] = [];
   let error: string | null = null;
 
   try {
-    // Les deux sources sont indépendantes : le pool (Mongo) reste consultable
-    // même si l'API du jeu (personnages) ne répond pas, et inversement.
-    [pool, characters] = await Promise.all([
+    // Les deux sources sont indépendantes : la file de travail reste
+    // consultable même si l'API du jeu (personnages) ne répond pas.
+    const [queue, crew] = await Promise.all([
       fetchGatheringTasks(),
-      fetchCharacters().catch(() => [] as ArtifactsCharacter[]),
+      fetchCharacters().catch(() => [] as CharacterStatus[]),
     ]);
+    characters = crew;
+
+    const byCode = new Map<string, WorkChunk[]>();
+    for (const chunk of queue) {
+      const list = byCode.get(chunk.itemCode) ?? [];
+      list.push(chunk);
+      byCode.set(chunk.itemCode, list);
+    }
+
+    // Compétence de récolte : enrichissement via la ressource publique
+    // (cachée 24 h), jamais bloquant.
+    const skillEntries = await Promise.all(
+      [...byCode.keys()].map(async (code) => {
+        const resource = await fetchResource(code).catch(() => null);
+        return [code, resource?.skill ?? null] as const;
+      }),
+    );
+    const skillByCode = new Map(skillEntries);
+
+    groups = [...byCode.entries()].map(([itemCode, chunks]) => ({
+      itemCode,
+      chunks,
+      target: chunks.reduce((sum, chunk) => sum + chunk.quantity, 0),
+      banked: chunks.reduce((sum, chunk) => sum + chunk.banked, 0),
+      reserved: chunks
+        .filter((chunk) => chunk.state === "LOCKED")
+        .reduce((sum, chunk) => sum + chunk.quantity, 0),
+      skill: skillByCode.get(itemCode) ?? null,
+    }));
   } catch (e) {
     error = e instanceof Error ? e.message : "Erreur inconnue";
   }
@@ -44,18 +83,18 @@ export default async function TasksPage() {
           <>
             <section className="space-y-3">
               <SectionHeading
-                title="Pool de récolte"
-                hint="Besoins publiés par l'artisan, réservés par tranches par les récolteurs"
+                title="File de travail"
+                hint="Besoin publié par l'artisan, découpé en chunks réservés par les récolteurs"
               />
-              {pool.length === 0 ? (
+              {groups.length === 0 ? (
                 <p className="text-gray-500 text-sm bg-gray-900 border border-gray-800 rounded-xl px-4 py-6 text-center">
-                  Le pool est vide. Il se remplit quand l&apos;artisan publie
+                  La file est vide. Elle se remplit quand l&apos;artisan publie
                   ses besoins en matériaux.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  {pool.map((task) => (
-                    <PoolTaskCard key={task.materialCode} task={task} />
+                  {groups.map((group) => (
+                    <QueueGroupCard key={group.itemCode} group={group} />
                   ))}
                 </div>
               )}
@@ -97,46 +136,35 @@ function SectionHeading({ title, hint }: SectionHeadingProps) {
   );
 }
 
-interface PoolTaskCardProps {
-  task: GatheringTaskStatus;
-}
-
-function PoolTaskCard({ task }: PoolTaskCardProps) {
-  const producedPct = (task.producedQuantity / task.targetQuantity) * 100;
-  const reservedPct = (task.reserved / task.targetQuantity) * 100;
+function QueueGroupCard({ group }: { group: QueueGroup }) {
+  const bankedPct = group.target > 0 ? (group.banked / group.target) * 100 : 0;
+  const reservedPct = group.target > 0 ? (group.reserved / group.target) * 100 : 0;
+  const progressPct = Math.round(bankedPct);
+  const locked = group.chunks.filter((chunk) => chunk.state === "LOCKED").length;
 
   return (
     <article className="rounded-xl bg-gray-900 border border-gray-800 p-4 space-y-3">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-medium capitalize truncate">
-            {SKILL_ICONS[task.skill] ?? SKILL_FALLBACK_ICON}{" "}
-            {task.materialCode.replaceAll("_", " ")}
+            {SKILL_ICONS[group.skill ?? ""] ?? SKILL_FALLBACK_ICON}{" "}
+            {group.itemCode.replaceAll("_", " ")}
           </h3>
           <p className="text-xs text-gray-500">
-            <span className="capitalize">{task.skill}</span> · objectif{" "}
+            {group.skill ? (
+              <span className="capitalize">{group.skill}</span>
+            ) : (
+              <span>récolte</span>
+            )}{" "}
+            · objectif{" "}
             <span className="font-mono tabular-nums">
-              {task.targetQuantity.toLocaleString("fr-FR")}
-            </span>
-            {task.bankQuantityAtPost != null && (
-              <>
-                {" · "}
-                <span
-                  className="text-sky-400"
-                  title="Stock banque disponible au moment de la publication (le besoin publié en est déjà net)"
-                >
-                  🏦{" "}
-                  <span className="font-mono tabular-nums">
-                    {task.bankQuantityAtPost.toLocaleString("fr-FR")}
-                  </span>{" "}
-                  en banque
-                </span>
-              </>
-            )}
+              {group.target.toLocaleString("fr-FR")}
+            </span>{" "}
+            · {group.chunks.length} chunk{group.chunks.length > 1 ? "s" : ""}
           </p>
         </div>
         <span className="font-mono text-lg tabular-nums text-gray-200 shrink-0">
-          {task.progressPercent}%
+          {progressPct}%
         </span>
       </header>
 
@@ -145,14 +173,14 @@ function PoolTaskCard({ task }: PoolTaskCardProps) {
         className="flex h-2 w-full gap-[2px] rounded-full overflow-hidden bg-gray-950"
         role="meter"
         aria-valuemin={0}
-        aria-valuemax={task.targetQuantity}
-        aria-valuenow={task.producedQuantity}
-        aria-label={`Progression de ${task.materialCode}`}
+        aria-valuemax={group.target}
+        aria-valuenow={group.banked}
+        aria-label={`Progression de ${group.itemCode}`}
       >
-        {producedPct > 0 && (
+        {bankedPct > 0 && (
           <div
             className="bg-emerald-500 rounded-full"
-            style={{ width: `${Math.min(producedPct, 100)}%` }}
+            style={{ width: `${Math.min(bankedPct, 100)}%` }}
           />
         )}
         {reservedPct > 0 && (
@@ -166,37 +194,49 @@ function PoolTaskCard({ task }: PoolTaskCardProps) {
 
       <p className="text-xs text-gray-400 font-mono tabular-nums">
         <span className="text-emerald-400">
-          ● {task.producedQuantity.toLocaleString("fr-FR")} produit
+          ● {group.banked.toLocaleString("fr-FR")} produit
         </span>
         {" · "}
         <span className="text-amber-400">
-          ● {task.reserved.toLocaleString("fr-FR")} réservé
+          ● {group.reserved.toLocaleString("fr-FR")} réservé ({locked})
         </span>
         {" · "}
         <span className="text-gray-500">
-          ● {task.remaining.toLocaleString("fr-FR")} restant
+          ● {Math.max(group.target - group.banked, 0).toLocaleString("fr-FR")} restant
         </span>
       </p>
 
-      {task.reservations.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {task.reservations.map((res, i) => (
-            <li
-              key={`${res.owner}-${i}`}
-              className="flex items-center gap-1.5 rounded-full bg-gray-800 border border-gray-700 px-2.5 py-1 text-xs"
+      <ul className="space-y-1">
+        {group.chunks.map((chunk) => (
+          <li
+            key={chunk.id}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-gray-950/60 border border-gray-800 px-2.5 py-1.5 text-xs"
+          >
+            <span className="font-mono text-gray-500">#{chunk.id}</span>
+            <span
+              className={`rounded-full px-1.5 py-px font-medium ${
+                chunk.state === "LOCKED"
+                  ? "bg-amber-500/15 text-amber-300"
+                  : "bg-emerald-500/15 text-emerald-300"
+              }`}
             >
-              <span
-                className={`h-2 w-2 rounded-full ${roleColorFor(res.owner)}`}
-                aria-hidden
-              />
-              {res.owner}
-              <span className="font-mono text-gray-400 tabular-nums">
-                ×{res.amount}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+              {chunk.state}
+            </span>
+            <span className="text-gray-300">{chunk.recipient}</span>
+            {chunk.claimedBy && (
+              <span className="text-amber-400/80">← {chunk.claimedBy}</span>
+            )}
+            <span className="ml-auto font-mono tabular-nums text-gray-400">
+              {chunk.banked}/{chunk.quantity}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <p className="text-[11px] text-gray-500">
+        Demandé par{" "}
+        {[...new Set(group.chunks.map((chunk) => chunk.requester))].join(", ")}
+      </p>
     </article>
   );
 }
@@ -207,14 +247,14 @@ function roleColorFor(characterName: string): string {
 }
 
 interface GameTaskRowProps {
-  character: ArtifactsCharacter;
+  character: CharacterStatus;
 }
 
 function GameTaskRow({ character }: GameTaskRowProps) {
-  const hasTask = character.task != null && character.task !== "";
+  const hasTask = character.task !== "" && character.task != null;
   const pct =
-    hasTask && character.task_total > 0
-      ? (character.task_progress / character.task_total) * 100
+    hasTask && character.taskTotal > 0
+      ? (character.taskProgress / character.taskTotal) * 100
       : 0;
 
   return (
@@ -230,9 +270,9 @@ function GameTaskRow({ character }: GameTaskRowProps) {
         {hasTask ? (
           <p className="text-xs text-gray-400 truncate">
             <span className="capitalize">
-              {character.task?.replaceAll("_", " ")}
+              {character.task.replaceAll("_", " ")}
             </span>
-            <span className="text-gray-600"> · {character.task_type}</span>
+            <span className="text-gray-600"> · {character.taskType}</span>
           </p>
         ) : (
           <p className="text-xs text-gray-600">Aucune tâche</p>
@@ -247,7 +287,7 @@ function GameTaskRow({ character }: GameTaskRowProps) {
             />
           </div>
           <span className="font-mono text-xs text-gray-400 tabular-nums">
-            {character.task_progress}/{character.task_total}
+            {character.taskProgress}/{character.taskTotal}
           </span>
         </div>
       )}

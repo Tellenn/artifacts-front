@@ -1,96 +1,100 @@
 import { cookies } from "next/headers";
-import { ArtifactsCharacter } from "@/types/character";
+import { API_BASE } from "@/lib/backend";
+import { ArtifactsCharacter, CharacterStatus } from "@/types/character";
 import { API_KEY_COOKIE } from "@/lib/api-key";
-import { BankDetails, BankItem } from "@/types/bank";
-import { GatheringTaskStatus } from "@/types/gathering";
+import {
+  BankReport,
+  ItemCatalogEntry,
+  ItemCondition,
+  ItemCraft,
+  ItemEffect,
+  RecipeIngredient,
+} from "@/types/bank";
+import { WorkChunk } from "@/types/gathering";
 import { ArtifactsMap } from "@/types/map";
+import { MerchantItem, MerchantItemsPage } from "@/types/merchant";
 import { MonsterData, ResourceData } from "@/types/tile-content";
-import { MerchantOffer } from "@/types/merchant";
 import { ActivityEntry } from "@/types/activity";
+import { ManualTaskReport } from "@/types/manual-task";
+import {
+  ApiErrorView,
+  CrewStatus,
+  RaidReport,
+  WorldEventsReport,
+} from "@/types/report";
 
-// `API_URL` est lue à l'exécution (configurable au runtime Docker), car
-// l'appel ne se fait que côté serveur. `NEXT_PUBLIC_API_URL` reste un fallback
-// pour la compatibilité (valeur figée au build).
-const API_BASE =
-  process.env.API_URL ??
-  process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:8888";
+// `API_BASE` vit dans lib/backend.ts (API_URL runtime, fallback NEXT_PUBLIC_API_URL).
 
-// Revalidation à 60 s (et non 10 s) : chaque rendu appelle CharacterController,
+/** Erreur HTTP du backend, typée pour que les pages distinguent un 404. */
+export class BackendHttpError extends Error {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`Erreur API: ${status} ${statusText}`);
+    this.name = "BackendHttpError";
+  }
+}
+
+/**
+ * GET JSON sur le backend, avec la revalidation Next demandée. Toutes les
+ * lectures du backend passent par ici (`/report/*`).
+ */
+async function backendGet<T>(path: string, revalidate: number): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    next: { revalidate },
+  });
+
+  if (!response.ok) {
+    throw new BackendHttpError(response.status, response.statusText);
+  }
+
+  return response.json();
+}
+
+// Revalidation à 60 s (et non 10 s) : chaque rendu appelle /report/characters,
 // qui interroge l'API Artifacts en amont — quota 2000 req/h partagé avec le bot.
-export async function fetchCharacters(): Promise<ArtifactsCharacter[]> {
-  const response = await fetch(`${API_BASE}/characters`, {
-    next: { revalidate: 60 },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
-  }
-
-  return response.json();
+export async function fetchCharacters(): Promise<CharacterStatus[]> {
+  return backendGet<CharacterStatus[]>("/report/characters", 60);
 }
 
-export async function fetchObjectives(): Promise<Record<string, string>> {
-  const response = await fetch(`${API_BASE}/characters/objectives`, {
-    next: { revalidate: 60 },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
-  }
-
-  return response.json();
+/**
+ * Un personnage complet (même forme snake_case que le flux SSE), pour la page
+ * détail. 404 (`BackendHttpError`) si le nom n'est pas dans l'équipage.
+ */
+export async function fetchCharacterDetail(name: string): Promise<ArtifactsCharacter> {
+  return backendGet<ArtifactsCharacter>(
+    `/report/characters/${encodeURIComponent(name)}`,
+    10,
+  );
 }
 
-export async function fetchBankItems(): Promise<BankItem[]> {
-  const response = await fetch(`${API_BASE}/bank/items`, {
-    next: { revalidate: 10 },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
-  }
-
-  return response.json();
+export async function fetchBank(): Promise<BankReport> {
+  return backendGet<BankReport>("/report/bank", 10);
 }
 
-export async function fetchBankDetails(): Promise<BankDetails> {
-  const response = await fetch(`${API_BASE}/bank/details`, {
-    next: { revalidate: 10 },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
-  }
-
-  return response.json();
+export async function fetchGatheringTasks(): Promise<WorkChunk[]> {
+  return backendGet<WorkChunk[]>("/report/queue", 10);
 }
 
-export async function fetchGatheringTasks(): Promise<GatheringTaskStatus[]> {
-  const response = await fetch(`${API_BASE}/gathering-tasks`, {
-    next: { revalidate: 10 },
-  });
+// Catalogue d'achat des marchands fixes, paginé côté backend. Revalidation
+// 60 s : le backend interroge l'API Artifacts (quota partagé avec le bot).
+export async function fetchMerchantItems(): Promise<MerchantItem[]> {
+  const items: MerchantItem[] = [];
+  let page = 1;
+  let pages = 1;
 
-  if (!response.ok) {
-    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
-  }
+  do {
+    const body = await backendGet<MerchantItemsPage>(
+      `/report/merchant-items?page=${page}&size=100`,
+      60,
+    );
+    items.push(...body.items);
+    pages = body.pages;
+    page++;
+  } while (page <= pages && page <= 50);
 
-  return response.json();
-}
-
-// Catalogue d'achat des marchands fixes (hors événement). Le backend interroge
-// l'API Artifacts (items NPC + événements) — quota partagé avec le bot, d'où la
-// revalidation à 60 s. Le solde de devise en banque est inclus par ligne.
-export async function fetchMerchantOffers(): Promise<MerchantOffer[]> {
-  const response = await fetch(`${API_BASE}/merchant/offers`, {
-    next: { revalidate: 60 },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
-  }
-
-  return response.json();
+  return items;
 }
 
 /**
@@ -99,19 +103,46 @@ export async function fetchMerchantOffers(): Promise<MerchantOffer[]> {
  * continu quand les boucles tournent.
  */
 export async function fetchActivityHistory(limit = 200): Promise<ActivityEntry[]> {
-  const response = await fetch(`${API_BASE}/report/history?limit=${limit}`, {
-    next: { revalidate: 10 },
-  });
+  return backendGet<ActivityEntry[]>(`/report/history?limit=${limit}`, 10);
+}
 
-  if (!response.ok) {
-    throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
-  }
+/** État des boucles de chaque membre de l'équipage (aucune lecture jeu). */
+export async function fetchCrewStatus(): Promise<CrewStatus> {
+  return backendGet<CrewStatus>("/report/status", 10);
+}
 
-  return response.json();
+/** Raid en cours (ou `run: null`), depuis l'état en mémoire du backend. */
+export async function fetchRaids(): Promise<RaidReport> {
+  return backendGet<RaidReport>("/report/raids", 10);
+}
+
+/** Flux d'événements monde persistés + vue dérivée des événements actifs. */
+export async function fetchWorldEvents(limit = 100): Promise<WorldEventsReport> {
+  return backendGet<WorldEventsReport>(`/report/events?limit=${limit}`, 10);
+}
+
+/** Journal des erreurs API persistées, les plus récentes d'abord. */
+export async function fetchApiErrors(limit = 100): Promise<ApiErrorView[]> {
+  return backendGet<ApiErrorView[]>(`/report/errors?limit=${limit}`, 10);
+}
+
+/** Ordres manuels récents (tous types), du plus récent au plus ancien. */
+export async function fetchManualReports(): Promise<ManualTaskReport[]> {
+  return backendGet<ManualTaskReport[]>("/commands/manual", 0);
+}
+
+/** Ordres Grand Exchange récents (file manuelle filtrée par famille). */
+export async function fetchGeReports(): Promise<ManualTaskReport[]> {
+  return backendGet<ManualTaskReport[]>("/commands/grand-exchange", 0);
+}
+
+/** Ordres d'achat marchand récents (file manuelle filtrée par famille). */
+export async function fetchMerchantReports(): Promise<ManualTaskReport[]> {
+  return backendGet<ManualTaskReport[]>("/commands/merchant-buy", 0);
 }
 
 // L'API publique Artifacts MMO est distincte du backend : elle sert les
-// données de cartes (statiques) sans authentification.
+// données de cartes et de catalogue (statiques) sans authentification.
 const ARTIFACTS_PUBLIC_API = "https://api.artifactsmmo.com";
 
 /**
@@ -163,10 +194,66 @@ export async function fetchAllMaps(): Promise<ArtifactsMap[]> {
   }
 }
 
+interface PublicItem {
+  code: string;
+  name: string;
+  description?: string;
+  type: string;
+  subtype?: string;
+  level: number;
+  tradeable?: boolean;
+  recyclable?: boolean;
+  effects?: ItemEffect[] | null;
+  craft?: {
+    skill?: string | null;
+    level?: number | null;
+    items?: RecipeIngredient[];
+    quantity?: number | null;
+  } | null;
+  conditions?: ItemCondition[] | null;
+}
+
 /**
- * Détail d'une ressource publique (skill, niveau, drops) pour les tooltips.
- * Cache très long (24 h) : données statiques hors patch du jeu. `null` en cas
- * d'erreur — le tooltip est un enrichissement, jamais bloquant.
+ * Catalogue d'items du backend (`GET /report/items`, servi depuis le cache
+ * Mongo partagé), indexé par code : il fournit les métadonnées (nom, type,
+ * niveau…) que `/report/bank` ne renvoie pas. Revalidation 1 h : le cache
+ * backend est resynchronisé au boot.
+ */
+export async function fetchItemCatalog(): Promise<Map<string, ItemCatalogEntry>> {
+  const items = await backendGet<PublicItem[]>("/report/items", 3600);
+  const catalog = new Map<string, ItemCatalogEntry>();
+
+  for (const item of items) {
+    const craft: ItemCraft | null = item.craft
+      ? {
+          skill: item.craft.skill ?? "",
+          level: item.craft.level ?? 0,
+          items: item.craft.items ?? [],
+          quantity: item.craft.quantity ?? 0,
+        }
+      : null;
+    catalog.set(item.code, {
+      code: item.code,
+      name: item.name,
+      description: item.description ?? "",
+      type: item.type,
+      subtype: item.subtype ?? "",
+      level: item.level,
+      tradeable: item.tradeable ?? false,
+      recyclable: item.recyclable ?? false,
+      effects: item.effects ?? null,
+      craft,
+      conditions: item.conditions ?? null,
+    });
+  }
+
+  return catalog;
+}
+
+/**
+ * Détail d'une ressource publique (skill, niveau, drops) pour les tooltips et
+ * la page Tâches. Cache très long (24 h) : données statiques hors patch du jeu.
+ * `null` en cas d'erreur — l'enrichissement n'est jamais bloquant.
  */
 export async function fetchResource(code: string): Promise<ResourceData | null> {
   return fetchPublicDetail(`/resources/${code}`);

@@ -1,6 +1,6 @@
-import { fetchAllMaps, fetchCharacters, fetchObjectives } from "@/lib/api";
+import { fetchAllMaps, fetchCharacters } from "@/lib/api";
 import { LiveCharacterCard } from "@/components/LiveCharacterCard";
-import { ArtifactsCharacter } from "@/types/character";
+import { CharacterStatus } from "@/types/character";
 import { ArtifactsMap } from "@/types/map";
 import { buildMapLookup, getNeighborhood } from "@/lib/maps";
 import { resolveTileContents } from "@/lib/tile-content";
@@ -8,15 +8,13 @@ import { resolveTileContents } from "@/lib/tile-content";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  let characters: ArtifactsCharacter[] = [];
-  let objectives: Record<string, string> = {};
+  let characters: CharacterStatus[] = [];
   let maps: ArtifactsMap[] = [];
   let error: string | null = null;
 
   try {
-    [characters, objectives, maps] = await Promise.all([
+    [characters, maps] = await Promise.all([
       fetchCharacters(),
-      fetchObjectives().catch(() => ({} as Record<string, string>)),
       fetchAllMaps(),
     ]);
   } catch (e) {
@@ -52,7 +50,6 @@ export default async function DashboardPage() {
               <LiveCharacterCard
                 key={char.name}
                 character={char}
-                objective={objectives[char.name]}
                 neighborhood={neighborhoods.get(char.name) ?? []}
                 tileContents={tileContents}
               />

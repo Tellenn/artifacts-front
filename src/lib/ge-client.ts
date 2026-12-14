@@ -83,8 +83,8 @@ async function fetchAllPages<T>(
   return items;
 }
 
-/** Ordres de vente publics d'un item, triés du moins cher au plus cher. */
-export async function searchSellOrders(code: string): Promise<GeOrder[]> {
+/** Tous les ordres publics d'un item (ventes + demandes), mis en cache. */
+async function ordersForCode(code: string): Promise<GeOrder[]> {
   const key = `orders:${code}`;
   const hit = cached<GeOrder[]>(key);
   if (hit) return hit;
@@ -92,9 +92,24 @@ export async function searchSellOrders(code: string): Promise<GeOrder[]> {
   const orders = await fetchAllPages<GeOrder>(
     `/grandexchange/orders?code=${encodeURIComponent(code)}`,
   );
-  orders.sort((a, b) => a.price - b.price);
   store(key, orders);
   return orders;
+}
+
+/** Ordres de vente publics d'un item, triés du moins cher au plus cher. */
+export async function searchSellOrders(code: string): Promise<GeOrder[]> {
+  const orders = (await ordersForCode(code)).filter(
+    (order) => order.type === "sell",
+  );
+  return orders.sort((a, b) => a.price - b.price);
+}
+
+/** Demandes d'achat publiques d'un item, triées de la meilleure offre à la moins bonne. */
+export async function searchBuyOrders(code: string): Promise<GeOrder[]> {
+  const orders = (await ordersForCode(code)).filter(
+    (order) => order.type === "buy",
+  );
+  return orders.sort((a, b) => b.price - a.price);
 }
 
 /** Historique des ventes conclues d'un item, de la plus récente à la plus ancienne. */

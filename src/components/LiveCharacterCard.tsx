@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArtifactsCharacter } from "@/types/character";
+import { CharacterStatus } from "@/types/character";
 import { ArtifactsMap } from "@/types/map";
 import { TileContentInfo } from "@/types/tile-content";
 import { CharacterCard } from "@/components/CharacterCard";
@@ -10,11 +10,11 @@ import { useStreamCharacter } from "@/lib/report-stream";
 import { loadAllMapsClient } from "@/lib/maps-client";
 import { resolveTileContentsClient } from "@/lib/tile-content-client";
 import { buildMapLookup, getNeighborhood, MapLookup } from "@/lib/maps";
+import { summaryFromCharacter, summaryFromStatus } from "@/lib/character-view";
 
 interface LiveCharacterCardProps {
-  /** Snapshot serveur — affiché tel quel tant que la WSS n'a rien fourni. */
-  character: ArtifactsCharacter;
-  objective?: string;
+  /** Snapshot serveur (REST `/report/characters`) — remplacé dès qu'un canal live fournit du plus frais. */
+  character: CharacterStatus;
   neighborhood: (ArtifactsMap | null)[];
   tileContents?: Record<string, TileContentInfo>;
 }
@@ -27,14 +27,17 @@ interface LiveCharacterCardProps {
  */
 export function LiveCharacterCard({
   character,
-  objective,
   neighborhood,
   tileContents,
 }: LiveCharacterCardProps) {
   const streamed = useStreamCharacter(character.name);
   const live = useLiveCharacter(character.name);
   const freshest = streamed ?? live;
-  const current = freshest ?? character;
+
+  const summary = useMemo(
+    () => (freshest ? summaryFromCharacter(freshest) : summaryFromStatus(character)),
+    [freshest, character],
+  );
 
   const [mapLookup, setMapLookup] = useState<MapLookup | null>(null);
   useEffect(() => {
@@ -72,8 +75,7 @@ export function LiveCharacterCard({
 
   return (
     <CharacterCard
-      character={current}
-      objective={objective}
+      character={summary}
       neighborhood={currentNeighborhood}
       tileContents={mergedContents}
     />
