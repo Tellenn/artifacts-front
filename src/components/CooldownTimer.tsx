@@ -49,10 +49,10 @@ export function CooldownTimer({ expiration }: CooldownTimerProps) {
   const pct = Math.min(100, Math.round((remaining / Math.max(1, total)) * 100));
 
   return (
-    <div className="ml-auto flex flex-col items-end gap-1">
+    <div className="flex flex-col gap-1">
       <span className="font-medium text-orange-400 tabular-nums">⏳ {remaining}s</span>
       <div
-        className="h-1.5 w-20 overflow-hidden rounded-full bg-gray-700"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-gray-700"
         role="progressbar"
         aria-label="Cooldown restant"
         aria-valuemin={0}

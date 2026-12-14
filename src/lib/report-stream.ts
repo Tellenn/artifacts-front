@@ -63,9 +63,12 @@ export function connectReportStream() {
 
   stream.onerror = () => {
     // CONNECTING = le navigateur retente ; CLOSED = abandon (4xx, CORS…).
+    const closed = stream.readyState === EventSource.CLOSED;
     setState({
-      status: stream.readyState === EventSource.CLOSED ? "error" : "connecting",
-      lastError: "Connexion au flux SSE interrompue",
+      status: closed ? "error" : "connecting",
+      lastError: closed
+        ? "Flux SSE fermé (4xx, CORS ou proxy qui bufferise la réponse)"
+        : "Flux SSE interrompu, reconnexion en cours",
     });
   };
 }

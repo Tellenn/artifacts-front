@@ -131,9 +131,9 @@ function open(key: string) {
   ws.onclose = (event) => {
     socket = null;
     if (fatalRejection || event.code === CLOSE_POLICY_VIOLATION) {
-      const reason = state.lastError ?? event.reason ?? "Connexion refusée par le serveur";
+      const reason = state.lastError ?? event.reason ?? "Clé API ou souscriptions refusées";
       console.error(`[realtime] Connexion WSS refusée (close ${event.code}): ${reason}`);
-      setState({ status: "error", lastError: reason });
+      setState({ status: "error", lastError: `${reason} (close ${event.code})` });
       return;
     }
     scheduleReconnect(key);

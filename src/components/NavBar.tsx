@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRealtimeStatus } from "@/lib/realtime";
-import { useReportStreamStatus } from "@/lib/report-stream";
+import { useRealtimeError, useRealtimeStatus } from "@/lib/realtime";
+import { useReportStreamError, useReportStreamStatus } from "@/lib/report-stream";
 
 interface NavItem {
   href: string;
@@ -34,8 +34,15 @@ function isActive(item: NavItem, pathname: string): boolean {
 /** Pastille d'état du temps réel : le flux SSE backend prime, sinon le WSS jeu. */
 function RealtimeIndicator() {
   const realtime = useRealtimeStatus();
+  const realtimeError = useRealtimeError();
   const stream = useReportStreamStatus();
-  const status = stream !== "off" ? stream : realtime;
+  const streamError = useReportStreamError();
+
+  // Le flux SSE backend prime sur le WSS jeu, comme pour l'état affiché.
+  const usingStream = stream !== "off";
+  const status = usingStream ? stream : realtime;
+  const error = usingStream ? streamError : realtimeError;
+  const channel = usingStream ? "SSE backend" : "WSS jeu";
 
   if (status === "off") {
     return (
@@ -48,11 +55,18 @@ function RealtimeIndicator() {
   const style = {
     connected: { dot: "bg-emerald-500", label: "Temps réel" },
     connecting: { dot: "bg-amber-500 animate-pulse", label: "Connexion…" },
-    error: { dot: "bg-red-500", label: "Erreur temps réel" },
+    error: { dot: "bg-red-500", label: `Erreur temps réel (${usingStream ? "SSE" : "WSS"})` },
   }[status];
 
+  // Détail au survol : canal concerné, état et dernier message d'erreur.
+  const stateLabel = { connected: "connecté", connecting: "connexion en cours", error: "erreur" }[status];
+  const detail = `${channel} : ${stateLabel}${error ? ` — ${error}` : ""}`;
+
   return (
-    <span className="hidden lg:flex items-center gap-1.5 text-xs text-gray-400">
+    <span
+      title={detail}
+      className="hidden lg:flex items-center gap-1.5 text-xs text-gray-400"
+    >
       <span className={`h-2 w-2 rounded-full ${style.dot}`} aria-hidden />
       {style.label}
     </span>
