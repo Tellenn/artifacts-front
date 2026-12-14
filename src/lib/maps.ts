@@ -2,8 +2,18 @@ import { ArtifactsMap } from "@/types/map";
 
 export type MapLookup = Map<string, ArtifactsMap>;
 
+/**
+ * Les layers viennent de sources hétérogènes : l'API publique des cartes et le
+ * WSS du jeu utilisent les minuscules (`overworld`), tandis que le backend REST
+ * sérialise l'enum Kotlin par son nom (`OVERWORLD`). On normalise avant toute
+ * comparaison ou clé de lookup.
+ */
+export function normalizeLayer(layer: string): string {
+  return layer.toLowerCase();
+}
+
 function mapKey(layer: string, x: number, y: number): string {
-  return `${layer}:${x}:${y}`;
+  return `${normalizeLayer(layer)}:${x}:${y}`;
 }
 
 export function buildMapLookup(maps: ArtifactsMap[]): MapLookup {
