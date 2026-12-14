@@ -18,6 +18,7 @@ import { ActivityEntry } from "@/types/activity";
 import { ManualTaskReport } from "@/types/manual-task";
 import {
   ApiErrorView,
+  CharacterObjective,
   CrewStatus,
   RaidReport,
   WorldEventsReport,
@@ -109,6 +110,11 @@ export async function fetchActivityHistory(limit = 200): Promise<ActivityEntry[]
 /** État des boucles de chaque membre de l'équipage (aucune lecture jeu). */
 export async function fetchCrewStatus(): Promise<CrewStatus> {
   return backendGet<CrewStatus>("/report/status", 10);
+}
+
+/** Objectif courant de chaque membre, dérivé de l'état en mémoire (#23). */
+export async function fetchObjectives(): Promise<CharacterObjective[]> {
+  return backendGet<CharacterObjective[]>("/report/objectives", 10);
 }
 
 /** Raid en cours (ou `run: null`), depuis l'état en mémoire du backend. */

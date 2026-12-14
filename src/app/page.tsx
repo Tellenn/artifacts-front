@@ -1,4 +1,4 @@
-import { fetchAllMaps, fetchCharacters } from "@/lib/api";
+import { fetchAllMaps, fetchCharacters, fetchObjectives } from "@/lib/api";
 import { LiveCharacterCard } from "@/components/LiveCharacterCard";
 import { CharacterStatus } from "@/types/character";
 import { ArtifactsMap } from "@/types/map";
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   let characters: CharacterStatus[] = [];
   let maps: ArtifactsMap[] = [];
+  let objectives = new Map<string, string>();
   let error: string | null = null;
 
   try {
@@ -17,6 +18,10 @@ export default async function DashboardPage() {
       fetchCharacters(),
       fetchAllMaps(),
     ]);
+    // Un objectif manquant ne doit jamais vider le tableau de bord.
+    objectives = new Map(
+      (await fetchObjectives().catch(() => [])).map((o) => [o.character, o.label]),
+    );
   } catch (e) {
     error = e instanceof Error ? e.message : "Erreur inconnue";
   }
@@ -50,6 +55,7 @@ export default async function DashboardPage() {
               <LiveCharacterCard
                 key={char.name}
                 character={char}
+                objective={objectives.get(char.name)}
                 neighborhood={neighborhoods.get(char.name) ?? []}
                 tileContents={tileContents}
               />

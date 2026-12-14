@@ -15,6 +15,8 @@ import { summaryFromCharacter, summaryFromStatus } from "@/lib/character-view";
 interface LiveCharacterCardProps {
   /** Snapshot serveur (REST `/report/characters`) — remplacé dès qu'un canal live fournit du plus frais. */
   character: CharacterStatus;
+  /** Objectif courant publié par le moteur (#23), joint par nom. */
+  objective?: string;
   neighborhood: (ArtifactsMap | null)[];
   tileContents?: Record<string, TileContentInfo>;
 }
@@ -27,6 +29,7 @@ interface LiveCharacterCardProps {
  */
 export function LiveCharacterCard({
   character,
+  objective,
   neighborhood,
   tileContents,
 }: LiveCharacterCardProps) {
@@ -76,6 +79,7 @@ export function LiveCharacterCard({
   return (
     <CharacterCard
       character={summary}
+      objective={objective}
       neighborhood={currentNeighborhood}
       tileContents={mergedContents}
     />

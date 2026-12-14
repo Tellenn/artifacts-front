@@ -8,6 +8,8 @@ import { CooldownTimer } from "@/components/CooldownTimer";
 
 interface CharacterCardProps {
   character: CharacterSummary;
+  /** Objectif courant du moteur (#23), absent quand rien n'est publié. */
+  objective?: string;
   neighborhood: (ArtifactsMap | null)[];
   tileContents?: Record<string, TileContentInfo>;
 }
@@ -33,7 +35,7 @@ function StatBadge({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function CharacterCard({ character, neighborhood, tileContents }: CharacterCardProps) {
+export function CharacterCard({ character, objective, neighborhood, tileContents }: CharacterCardProps) {
   const roleColor = ROLE_COLORS[character.role];
   const roleLabel = ROLE_LABELS[character.role];
 
@@ -57,6 +59,14 @@ export function CharacterCard({ character, neighborhood, tileContents }: Charact
             <div className="text-xs text-gray-400">({character.gold} or)</div>
           </div>
         </div>
+
+        {/* Objectif courant du moteur (#23) */}
+        {objective && (
+          <div className="flex items-start gap-1.5 text-xs text-gray-300 bg-gray-800/60 rounded px-2 py-1.5">
+            <span aria-hidden>🎯</span>
+            <span className="line-clamp-2">{objective}</span>
+          </div>
+        )}
 
         {/* HP */}
         <div>

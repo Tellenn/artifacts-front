@@ -7,10 +7,24 @@ export interface LoopStatus {
   /** Rôle de l'équipage (ex. "MINER"). */
   role: string;
   loopRunning: boolean;
+  /** Objectif courant, ex. "Je récolte copper pour Renoir (0/80)" (#23). */
+  objective: string;
 }
 
 export interface CrewStatus {
   characters: LoopStatus[];
+}
+
+// ── Objectifs des personnages ──────────────────────────────────────────────
+
+/** Miroir de CharacterObjectiveView (`GET /report/objectives`, #23). */
+export interface CharacterObjective {
+  character: string;
+  /** "MANUAL", "WORK", "RAID", "EVENT", "JOB" ou "IDLE" (ordre de priorité). */
+  kind: string;
+  label: string;
+  /** Date ISO du dernier changement ; null pour l'objectif "Au repos". */
+  updatedAt: string | null;
 }
 
 // ── Raid en cours ───────────────────────────────────────────────────────────

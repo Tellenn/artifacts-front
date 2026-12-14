@@ -68,18 +68,23 @@ export default async function OpsPage() {
               {crew.value.characters.map((member) => (
                 <li
                   key={member.name}
-                  className="flex items-center justify-between rounded-xl bg-gray-900 border border-gray-800 px-3 py-2 text-sm"
+                  className="rounded-xl bg-gray-900 border border-gray-800 px-3 py-2 text-sm"
                 >
-                  <span className="font-medium">{member.name}</span>
-                  <span className="flex items-center gap-1.5 text-xs text-gray-400">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        member.loopRunning ? "bg-emerald-500" : "bg-gray-600"
-                      }`}
-                      aria-hidden
-                    />
-                    {member.role}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{member.name}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-gray-400">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          member.loopRunning ? "bg-emerald-500" : "bg-gray-600"
+                        }`}
+                        aria-hidden
+                      />
+                      {member.role}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-gray-400 truncate" title={member.objective}>
+                    {member.objective}
+                  </p>
                 </li>
               ))}
             </ul>
