@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // déjà /api/... vers le backend, donc pas de rewrite (et pas d'API_URL figée
 // au build dans la config Next).
 const DEV_API_URL =
-  process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8888";
+  process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8880";
 
 const nextConfig: NextConfig = {
   // Génère un serveur autonome (.next/standalone) pour une image Docker minimale.

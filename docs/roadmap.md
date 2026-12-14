@@ -33,7 +33,7 @@ raids, événements) restent tant que le flux backend ne les couvre pas.
   `characters`.
 - `EventSource` reconnecte seul : aucune reconnexion réimplémentée,
   `onerror` ne fait que mettre à jour le statut.
-- En dev, front `:3000` et back `:8888` sont deux origines : un rewrite Next
+- En dev, front `:3000` et back `:8880` sont deux origines : un rewrite Next
   (`next.config.ts`, uniquement en développement) route `/api/...` vers
   `API_URL`. En prod, le reverse proxy s'en charge ; `API_URL` n'est pas
   figée au build dans la config.

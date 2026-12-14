@@ -40,7 +40,7 @@ export default async function DashboardPage() {
           <div className="bg-red-900/40 border border-red-700 rounded-xl p-6 text-center">
             <p className="text-red-400 font-medium">Impossible de contacter le backend</p>
             <p className="text-sm text-gray-400 mt-1">{error}</p>
-            <p className="text-xs text-gray-500 mt-3">Vérifiez que le serveur tourne sur localhost:8888</p>
+            <p className="text-xs text-gray-500 mt-3">Vérifiez que le serveur tourne sur localhost:8880</p>
           </div>
         ) : characters.length === 0 ? (
           <p className="text-gray-500 text-center mt-20">Aucun personnage trouvé.</p>

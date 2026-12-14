@@ -12,14 +12,14 @@ du repo `artifacts-client`. Pensé pour un usage desktop **et mobile** (tab bar 
 | `/bank` | Contenu de la banque : or, slots, recherche et filtres par type |
 | `/tasks` | Pool de récolte (restant / réservé par personnage) + tâches de jeu |
 
-Les données sont fetchées côté serveur sur le backend Spring Boot (`:8888`)
+Les données sont fetchées côté serveur sur le backend Spring Boot (`:8880`)
 et rafraîchies toutes les 10 s.
 
 ## Développement
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000 — backend attendu sur localhost:8888
+npm run dev     # http://localhost:3000 — backend attendu sur localhost:8880
 npm run build   # vérifie TypeScript
 npm run lint
 ```

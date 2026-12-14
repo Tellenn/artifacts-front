@@ -23,7 +23,7 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # URL du backend Spring Boot — surchargeable au runtime via `-e API_URL=...`.
-ENV API_URL=http://localhost:8888
+ENV API_URL=http://localhost:8880
 
 # Utilisateur non-root.
 RUN addgroup --system --gid 1001 nodejs \

@@ -7,8 +7,10 @@ services:
     ports:
       - "8899:3000"
     environment:
-      # Résolu via l'alias du service `app` du compose backend sur le réseau partagé.
-      - API_URL=http://app:8888
+      # Résolu via l'alias du service `app` du compose backend sur le réseau
+      # partagé. Le conteneur écoute sur 8080 ; le port 8880 n'est que le
+      # mapping de l'hôte (8880:8080).
+      - API_URL=http://app:8080
     networks:
       - tellenn-network
 

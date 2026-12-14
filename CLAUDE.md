@@ -17,7 +17,7 @@ qui consomme l'API Spring Boot du projet `artifacts-client`.
 - **Node.js** / npm
 
 **Port de dev :** `3000`
-**Backend :** Spring Boot sur `http://localhost:8888`
+**Backend :** Spring Boot sur `http://localhost:8880`
 
 ---
 
@@ -38,7 +38,7 @@ src/
 │   ├── NavBar.tsx                → Nav desktop (haut) + tab bar mobile (bas)
 │   └── AutoRefresh.tsx           → router.refresh() toutes les 10 s (client)
 ├── lib/
-│   └── api.ts                    → Fonctions fetch vers le backend (localhost:8888)
+│   └── api.ts                    → Fonctions fetch vers le backend (localhost:8880)
 └── types/
     ├── character.ts              → Types personnages + métadonnées des 5 persos
     ├── bank.ts                   → BankItem (camelCase), BankDetails (snake_case)
@@ -145,7 +145,7 @@ export default async function Page({ params }: PageProps) {
 - Une fonction par endpoint backend.
 - Gère le `revalidate` pour le cache Next.js.
 - Lance une erreur typée en cas de réponse non-ok.
-- L'URL de base est lue côté serveur via `API_URL` (configurable au runtime, ex. Docker), avec fallback sur `NEXT_PUBLIC_API_URL` (`.env.local`) puis `http://localhost:8888`.
+- L'URL de base est lue côté serveur via `API_URL` (configurable au runtime, ex. Docker), avec fallback sur `NEXT_PUBLIC_API_URL` (`.env.local`) puis `http://localhost:8880`.
 
 ```ts
 export async function fetchCharacters(): Promise<ArtifactsCharacter[]> {
@@ -203,7 +203,7 @@ export async function fetchCharacters(): Promise<ArtifactsCharacter[]> {
 - Logique métier dans les composants — déléguer à `lib/api.ts` ou des helpers.
 - Fetch côté client (`useEffect + fetch`) si un Server Component suffit.
 - Dupliquer les types — mettre à jour `types/character.ts` si le backend évolue.
-- Hardcoder `http://localhost:8888` — utiliser `API_URL` / `NEXT_PUBLIC_API_URL`.
+- Hardcoder `http://localhost:8880` — utiliser `API_URL` / `NEXT_PUBLIC_API_URL`.
 
 ---
 
@@ -211,12 +211,12 @@ export async function fetchCharacters(): Promise<ArtifactsCharacter[]> {
 
 | Variable | Valeur par défaut | Description |
 |----------|-------------------|-------------|
-| `API_URL` | `http://localhost:8888` | URL du backend Spring Boot, lue **au runtime** côté serveur (à privilégier pour Docker). |
+| `API_URL` | `http://localhost:8880` | URL du backend Spring Boot, lue **au runtime** côté serveur (à privilégier pour Docker). |
 | `NEXT_PUBLIC_API_URL` | — | Fallback figé **au build** (`.env.local`). Utile en dev local. |
 
 Fichier `.env.local` à la racine (non commité).
 
-> ⚠️ Les variables `NEXT_PUBLIC_*` sont inlinées au build et **non** modifiables au runtime du conteneur. L'appel backend étant uniquement côté serveur, `API_URL` (sans préfixe) est lue à l'exécution et reste surchargeable via `docker run -e API_URL=...`. Ordre de résolution dans `api.ts` : `API_URL` → `NEXT_PUBLIC_API_URL` → `http://localhost:8888`.
+> ⚠️ Les variables `NEXT_PUBLIC_*` sont inlinées au build et **non** modifiables au runtime du conteneur. L'appel backend étant uniquement côté serveur, `API_URL` (sans préfixe) est lue à l'exécution et reste surchargeable via `docker run -e API_URL=...`. Ordre de résolution dans `api.ts` : `API_URL` → `NEXT_PUBLIC_API_URL` → `http://localhost:8880`.
 
 ---
 
@@ -240,10 +240,10 @@ sans `node_modules`). Le `Dockerfile` est multi-étapes (`deps` → `builder` �
 docker build -t artifacts-front .
 
 # Backend sur la machine hôte (Docker Desktop) :
-docker run -p 3000:3000 -e API_URL=http://host.docker.internal:8888 artifacts-front
+docker run -p 3000:3000 -e API_URL=http://host.docker.internal:8880 artifacts-front
 
 # Backend dans un autre service (réseau Docker partagé) :
-docker run -p 3000:3000 -e API_URL=http://backend:8888 artifacts-front
+docker run -p 3000:3000 -e API_URL=http://backend:8080 artifacts-front
 ```
 
 > `localhost` dans le conteneur désigne le conteneur lui-même : pour joindre un
