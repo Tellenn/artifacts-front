@@ -29,3 +29,8 @@ export interface MerchantOfferView extends MerchantItem {
   currencyInBank: number | null;
   affordable: number | null;
 }
+
+/** Annonce de rachat pour l'UI : le prix auquel le marchand reprend l'item. */
+export interface MerchantSellOfferView extends MerchantItem {
+  sellPrice: number;
+}

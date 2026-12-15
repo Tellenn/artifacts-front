@@ -147,6 +147,11 @@ export async function fetchMerchantReports(): Promise<ManualTaskReport[]> {
   return backendGet<ManualTaskReport[]>("/commands/merchant-buy", 0);
 }
 
+/** Ordres de vente marchand récents (file manuelle filtrée par famille). */
+export async function fetchMerchantSellReports(): Promise<ManualTaskReport[]> {
+  return backendGet<ManualTaskReport[]>("/commands/merchant-sell", 0);
+}
+
 // L'API publique Artifacts MMO est distincte du backend : elle sert les
 // données de cartes et de catalogue (statiques) sans authentification.
 const ARTIFACTS_PUBLIC_API = "https://api.artifactsmmo.com";

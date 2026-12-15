@@ -31,3 +31,22 @@ export async function submitMerchantBuy(
 
   return { ok: outcome.ok, message: outcome.message };
 }
+
+/** Met en file une vente d'items à un marchand fixe (`POST /commands/merchant-sell`). */
+export async function submitMerchantSell(
+  npc: string,
+  code: string,
+  quantity: number,
+): Promise<MerchantActionResult> {
+  const outcome = await runCommand("/commands/merchant-sell", {
+    npc,
+    code,
+    quantity,
+  });
+
+  if (outcome.ok) {
+    revalidatePath("/merchant");
+  }
+
+  return { ok: outcome.ok, message: outcome.message };
+}
