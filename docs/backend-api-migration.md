@@ -109,12 +109,14 @@ Référence backend : `artifacts-client/src/main/kotlin/com/tellenn/artifacts`
 ### 3.5 `GET /gathering-tasks` → `GET /report/queue`
 
 - **Nouveau type** : `WorkChunkView[]` =
-  `{id, recipient, requester, itemCode, quantity, banked, state: "OPEN"|"LOCKED", claimedBy}`.
+  `{id, requester, itemCode, quantity, banked, state: "OPEN"|"LOCKED", claimedBy}`
+  (`recipient` retiré le 2026-12-15 : le pool est libre, `claimedBy` dit qui l'a pris).
 - **Ancien type** : `GatheringTaskStatus[]` =
   `{materialCode, skill, targetQuantity, producedQuantity, remaining,
   reserved, progressPercent, bankQuantityAtPost?, reservations[], createdAt}`.
 - Changement de sémantique : le « pool de récolte » agrégé par matériau est
-  devenu une **file de travail en chunks** verrouillés.
+  devenu un **pool libre de chunks**, pris (verrouillés) par le membre
+  d'équipage qui peut les servir.
 - **Plan** :
   - regrouper les chunks par `itemCode` dans la page Tâches ;
   - `producedQuantity` ≈ somme des `banked`, `targetQuantity` ≈ somme des

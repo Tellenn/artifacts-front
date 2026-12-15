@@ -1,11 +1,9 @@
 // Miroir de WorkChunkView (backend, `GET /report/queue`, camelCase).
-// La file de travail est une liste de chunks : chaque chunk est une tranche
-// d'un besoin en matériau, verrouillée par un récolteur qui la sert.
+// La file de travail est un pool libre de chunks : chaque chunk est une tranche
+// d'un besoin en matériau, prise (verrouillée) par qui peut la servir.
 
 export interface WorkChunk {
   id: number;
-  /** Le récolteur qui banque ce chunk. */
-  recipient: string;
   /** Le personnage (artisan) qui a publié le besoin. */
   requester: string;
   itemCode: string;

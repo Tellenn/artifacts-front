@@ -84,7 +84,7 @@ export default async function TasksPage() {
             <section className="space-y-3">
               <SectionHeading
                 title="File de travail"
-                hint="Besoin publié par l'artisan, découpé en chunks réservés par les récolteurs"
+                hint="Besoin publié par l'artisan, découpé en chunks libres pris par qui peut les servir"
               />
               {groups.length === 0 ? (
                 <p className="text-gray-500 text-sm bg-gray-900 border border-gray-800 rounded-xl px-4 py-6 text-center">
@@ -222,9 +222,10 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
             >
               {chunk.state}
             </span>
-            <span className="text-gray-300">{chunk.recipient}</span>
-            {chunk.claimedBy && (
+            {chunk.claimedBy ? (
               <span className="text-amber-400/80">← {chunk.claimedBy}</span>
+            ) : (
+              <span className="text-gray-500">libre</span>
             )}
             <span className="ml-auto font-mono tabular-nums text-gray-400">
               {chunk.banked}/{chunk.quantity}
