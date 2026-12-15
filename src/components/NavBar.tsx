@@ -23,6 +23,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/merchant", label: "Marchand", icon: "🛒", match: [] },
   { href: "/ops", label: "Ops", icon: "🛠️", match: [] },
   { href: "/commands", label: "Ordres", icon: "🎮", match: [] },
+  { href: "/simulation", label: "Simulation", icon: "🎲", match: [] },
   { href: "/settings", label: "Réglages", icon: "⚙️", match: [] },
 ];
 

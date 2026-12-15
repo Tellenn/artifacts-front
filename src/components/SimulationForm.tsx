@@ -1,16 +1,25 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { runSimulation } from "@/app/commands/actions";
+import { bestGearOverlay, runSimulation } from "@/app/commands/actions";
 import type { SimulationOutcome } from "@/app/commands/actions";
 import { SimulationView } from "@/types/simulation";
+import { MonsterSummary } from "@/types/tile-content";
 
-export function SimulationForm({ characters }: { characters: string[] }) {
+interface SimulationFormProps {
+  characters: string[];
+  /** Le catalogue public ; vide → saisie libre du code de monstre. */
+  monsters?: MonsterSummary[];
+}
+
+export function SimulationForm({ characters, monsters = [] }: SimulationFormProps) {
   const [character, setCharacter] = useState(characters[0] ?? "");
   const [monster, setMonster] = useState("");
   const [runs, setRuns] = useState("100");
   const [seed, setSeed] = useState("");
   const [includeLogs, setIncludeLogs] = useState(false);
+  const [autoGear, setAutoGear] = useState(false);
+  const [usedGear, setUsedGear] = useState<{ slot: string; code: string; name: string }[]>([]);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<SimulationOutcome | null>(null);
 
@@ -32,12 +41,30 @@ export function SimulationForm({ characters }: { characters: string[] }) {
     }
 
     setPending(true);
+    setUsedGear([]);
+
+    // « Essayer de le stuff » : on demande au backend le meilleur équipement
+    // de combat disponible en banque, puis on l'envoie en overlay. Décoché,
+    // la simulation garde le stuff porté (snapshot live).
+    let gear: Record<string, string> | undefined;
+    if (autoGear) {
+      const loadout = await bestGearOverlay(character);
+      if (!loadout.ok) {
+        setPending(false);
+        setOutcome({ ok: false, message: loadout.message });
+        return;
+      }
+      gear = loadout.gear;
+      setUsedGear(loadout.labels ?? []);
+    }
+
     const result = await runSimulation({
       character,
       monster: monster.trim().toLowerCase(),
       runs: runCount,
       seed: parsedSeed,
       includeLogs,
+      gear,
     });
     setPending(false);
     setOutcome(result);
@@ -50,7 +77,10 @@ export function SimulationForm({ characters }: { characters: string[] }) {
           <span className="text-xs text-gray-500">Personnage</span>
           <select
             value={character}
-            onChange={(event) => setCharacter(event.target.value)}
+            onChange={(event) => {
+              setCharacter(event.target.value);
+              setUsedGear([]);
+            }}
             className={inputClass}
           >
             {characters.length === 0 && <option value="">Aucun personnage</option>}
@@ -64,13 +94,28 @@ export function SimulationForm({ characters }: { characters: string[] }) {
 
         <label className="flex flex-col gap-1">
           <span className="text-xs text-gray-500">Monstre</span>
-          <input
-            value={monster}
-            onChange={(event) => setMonster(event.target.value)}
-            placeholder="chicken"
-            autoComplete="off"
-            className={inputClass}
-          />
+          {monsters.length > 0 ? (
+            <select
+              value={monster}
+              onChange={(event) => setMonster(event.target.value)}
+              className={inputClass}
+            >
+              <option value="">Choisir…</option>
+              {monsters.map((entry) => (
+                <option key={entry.code} value={entry.code}>
+                  {entry.name} (niv. {entry.level})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              value={monster}
+              onChange={(event) => setMonster(event.target.value)}
+              placeholder="chicken"
+              autoComplete="off"
+              className={inputClass}
+            />
+          )}
         </label>
 
         <label className="flex flex-col gap-1">
@@ -104,6 +149,18 @@ export function SimulationForm({ characters }: { characters: string[] }) {
           Journal de la bataille d&apos;exemple
         </label>
 
+        <label
+          className="flex items-center gap-1.5 pb-2 text-sm text-gray-400"
+          title="Remplace le stuff porté par la meilleure pièce de combat disponible en banque (niveau du personnage respecté)"
+        >
+          <input
+            type="checkbox"
+            checked={autoGear}
+            onChange={(event) => setAutoGear(event.target.checked)}
+          />
+          Essayer de le stuffer
+        </label>
+
         <button
           type="submit"
           disabled={pending}
@@ -115,6 +172,17 @@ export function SimulationForm({ characters }: { characters: string[] }) {
 
       {outcome && !outcome.ok && (
         <p className="text-sm text-red-400">{outcome.message}</p>
+      )}
+      {autoGear && usedGear.length > 0 && (
+        <p className="text-xs text-gray-400">
+          <span className="text-gray-500">Stuff appliqué :</span>{" "}
+          {usedGear.map((entry) => `${entry.slot} → ${entry.name}`).join(" · ")}
+        </p>
+      )}
+      {autoGear && outcome?.ok && usedGear.length === 0 && (
+        <p className="text-xs text-gray-500">
+          Rien de mieux en banque : le stuff porté est conservé.
+        </p>
       )}
       {outcome?.view && <SimulationResult view={outcome.view} />}
     </div>

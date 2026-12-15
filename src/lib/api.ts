@@ -13,7 +13,7 @@ import {
 import { WorkChunk } from "@/types/gathering";
 import { ArtifactsMap } from "@/types/map";
 import { MerchantItem, MerchantItemsPage } from "@/types/merchant";
-import { MonsterData, ResourceData } from "@/types/tile-content";
+import { MonsterData, MonsterSummary, ResourceData } from "@/types/tile-content";
 import { ActivityEntry } from "@/types/activity";
 import { ManualTaskReport } from "@/types/manual-task";
 import {
@@ -273,6 +273,44 @@ export async function fetchResource(code: string): Promise<ResourceData | null> 
 /** Détail d'un monstre public (niveau, HP, drops) — mêmes règles que fetchResource. */
 export async function fetchMonster(code: string): Promise<MonsterData | null> {
   return fetchPublicDetail(`/monsters/${code}`);
+}
+
+interface MonstersPage {
+  data: MonsterSummary[];
+  pages: number;
+}
+
+/**
+ * Tous les monstres du jeu, paginés par 100. Cache long (24 h) : le catalogue
+ * est statique hors patch. Retourne [] en cas d'erreur — le sélecteur retombe
+ * alors sur une saisie libre.
+ */
+export async function fetchAllMonsters(): Promise<MonsterSummary[]> {
+  try {
+    const monsters: MonsterSummary[] = [];
+    let page = 1;
+    let pages = 1;
+
+    do {
+      const response = await fetch(
+        `${ARTIFACTS_PUBLIC_API}/monsters?size=100&page=${page}`,
+        { headers: await artifactsAuthHeaders(), next: { revalidate: 86400 } },
+      );
+
+      if (!response.ok) {
+        throw new Error(`Erreur API monsters: ${response.status} ${response.statusText}`);
+      }
+
+      const body: MonstersPage = await response.json();
+      monsters.push(...body.data);
+      pages = body.pages;
+      page++;
+    } while (page <= pages && page <= 50);
+
+    return monsters;
+  } catch {
+    return [];
+  }
 }
 
 async function fetchPublicDetail<T>(path: string): Promise<T | null> {

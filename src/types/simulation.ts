@@ -6,6 +6,8 @@ export interface SimulationRequest {
   runs?: number;
   seed?: number;
   includeLogs?: boolean;
+  /** Overlay d'équipement : slot (wire name) → code d'item. */
+  gear?: Record<string, string>;
 }
 
 export interface SampleBattle {

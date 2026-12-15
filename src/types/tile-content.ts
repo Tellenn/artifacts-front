@@ -18,6 +18,13 @@ export interface MonsterData {
   drops: ApiDrop[];
 }
 
+/** Miroir minimal d'une entrée de GET /monsters (liste paginée). */
+export interface MonsterSummary {
+  code: string;
+  name: string;
+  level: number;
+}
+
 /** Miroir partiel de GET /resources/{code}. */
 export interface ResourceData {
   code: string;
