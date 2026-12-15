@@ -8,6 +8,8 @@ export interface WorkChunk {
   requester: string;
   itemCode: string;
   quantity: number;
+  /** L'item final que ce matériau sert (le craft de tête), null si inconnu. */
+  goal: string | null;
   /** Unités déjà banquées par le claimer — progression live. */
   banked: number;
   /** "OPEN" ou "LOCKED". */

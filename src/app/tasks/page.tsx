@@ -1,4 +1,9 @@
-import { fetchCharacters, fetchGatheringTasks, fetchResource } from "@/lib/api";
+import {
+  fetchCharacters,
+  fetchGatheringTasks,
+  fetchItemCatalog,
+  fetchResource,
+} from "@/lib/api";
 import {
   SKILL_FALLBACK_ICON,
   SKILL_ICONS,
@@ -15,11 +20,19 @@ export const dynamic = "force-dynamic";
 /** Chunks d'un même matériau, agrégés pour l'affichage. */
 interface QueueGroup {
   itemCode: string;
+  itemName: string;
   chunks: WorkChunk[];
   target: number;
   banked: number;
   reserved: number;
   skill: string | null;
+  /** Les objectifs finaux servis par ce matériau, agrégés. */
+  goals: { code: string; name: string; quantity: number }[];
+}
+
+/** Nom lisible d'un code d'item : le catalogue, sinon le code humanisé. */
+function itemName(code: string, catalog: Map<string, { name: string }>): string {
+  return catalog.get(code)?.name ?? code.replaceAll("_", " ");
 }
 
 export default async function TasksPage() {
@@ -28,11 +41,12 @@ export default async function TasksPage() {
   let error: string | null = null;
 
   try {
-    // Les deux sources sont indépendantes : la file de travail reste
-    // consultable même si l'API du jeu (personnages) ne répond pas.
-    const [queue, crew] = await Promise.all([
+    // Les sources sont indépendantes : la file de travail reste consultable
+    // même si l'API du jeu (personnages) ou le catalogue ne répond pas.
+    const [queue, crew, catalog] = await Promise.all([
       fetchGatheringTasks(),
       fetchCharacters().catch(() => [] as CharacterStatus[]),
+      fetchItemCatalog().catch(() => new Map()),
     ]);
     characters = crew;
 
@@ -53,16 +67,28 @@ export default async function TasksPage() {
     );
     const skillByCode = new Map(skillEntries);
 
-    groups = [...byCode.entries()].map(([itemCode, chunks]) => ({
-      itemCode,
-      chunks,
-      target: chunks.reduce((sum, chunk) => sum + chunk.quantity, 0),
-      banked: chunks.reduce((sum, chunk) => sum + chunk.banked, 0),
-      reserved: chunks
-        .filter((chunk) => chunk.state === "LOCKED")
-        .reduce((sum, chunk) => sum + chunk.quantity, 0),
-      skill: skillByCode.get(itemCode) ?? null,
-    }));
+    groups = [...byCode.entries()].map(([itemCode, chunks]) => {
+      const goals = new Map<string, number>();
+      for (const chunk of chunks) {
+        if (chunk.goal) goals.set(chunk.goal, (goals.get(chunk.goal) ?? 0) + chunk.quantity);
+      }
+      return {
+        itemCode,
+        itemName: itemName(itemCode, catalog),
+        chunks,
+        target: chunks.reduce((sum, chunk) => sum + chunk.quantity, 0),
+        banked: chunks.reduce((sum, chunk) => sum + chunk.banked, 0),
+        reserved: chunks
+          .filter((chunk) => chunk.state === "LOCKED")
+          .reduce((sum, chunk) => sum + chunk.quantity, 0),
+        skill: skillByCode.get(itemCode) ?? null,
+        goals: [...goals.entries()].map(([code, quantity]) => ({
+          code,
+          name: itemName(code, catalog),
+          quantity,
+        })),
+      };
+    });
   } catch (e) {
     error = e instanceof Error ? e.message : "Erreur inconnue";
   }
@@ -141,6 +167,7 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
   const reservedPct = group.target > 0 ? (group.reserved / group.target) * 100 : 0;
   const progressPct = Math.round(bankedPct);
   const locked = group.chunks.filter((chunk) => chunk.state === "LOCKED").length;
+  const goalNames = new Map(group.goals.map((goal) => [goal.code, goal.name]));
 
   return (
     <article className="rounded-xl bg-gray-900 border border-gray-800 p-4 space-y-3">
@@ -148,7 +175,7 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
         <div className="min-w-0">
           <h3 className="font-medium capitalize truncate">
             {SKILL_ICONS[group.skill ?? ""] ?? SKILL_FALLBACK_ICON}{" "}
-            {group.itemCode.replaceAll("_", " ")}
+            {group.itemName}
           </h3>
           <p className="text-xs text-gray-500">
             {group.skill ? (
@@ -175,7 +202,7 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
         aria-valuemin={0}
         aria-valuemax={group.target}
         aria-valuenow={group.banked}
-        aria-label={`Progression de ${group.itemCode}`}
+        aria-label={`Progression de ${group.itemName}`}
       >
         {bankedPct > 0 && (
           <div
@@ -191,6 +218,21 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
         )}
         <div className="flex-1 bg-gray-800 rounded-full" />
       </div>
+
+      {group.goals.length > 0 && (
+        <p className="text-xs text-gray-400">
+          <span className="text-gray-500">Pour :</span>{" "}
+          {group.goals.map((goal) => (
+            <span key={goal.code} className="mr-2 whitespace-nowrap">
+              {goal.name}
+              <span className="text-gray-600 font-mono tabular-nums">
+                {" "}
+                ×{goal.quantity.toLocaleString("fr-FR")}
+              </span>
+            </span>
+          ))}
+        </p>
+      )}
 
       <p className="text-xs text-gray-400 font-mono tabular-nums">
         <span className="text-emerald-400">
@@ -227,6 +269,11 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
             ) : (
               <span className="text-gray-500">libre</span>
             )}
+            {chunk.goal && (
+              <span className="text-gray-500 truncate">
+                pour {goalNames.get(chunk.goal) ?? chunk.goal.replaceAll("_", " ")}
+              </span>
+            )}
             <span className="ml-auto font-mono tabular-nums text-gray-400">
               {chunk.banked}/{chunk.quantity}
             </span>
@@ -236,7 +283,9 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
 
       <p className="text-[11px] text-gray-500">
         Demandé par{" "}
-        {[...new Set(group.chunks.map((chunk) => chunk.requester))].join(", ")}
+        <span className="text-gray-300">
+          {[...new Set(group.chunks.map((chunk) => chunk.requester))].join(", ")}
+        </span>
       </p>
     </article>
   );
