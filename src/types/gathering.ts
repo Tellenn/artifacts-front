@@ -18,6 +18,26 @@ export interface WorkChunk {
   claimedBy: string | null;
 }
 
+// Miroir de WorkProgressView (backend, `GET /report/queue/progress`, camelCase).
+// Registre cumulatif par besoin en matériau : ce qui a déjà été livré, chunks
+// terminés inclus, contre ce qui reste en file. La file seule ne montre que le
+// restant, donc sa barre de progression retombait à zéro à chaque chunk fini.
+export interface WorkProgress {
+  /** Le personnage (artisan) qui a publié le besoin. */
+  requester: string;
+  itemCode: string;
+  /** L'item final que ce matériau sert, null si inconnu. */
+  goal: string | null;
+  /** Unités livrées à la banque depuis le début du besoin courant. */
+  delivered: number;
+  /** Unités encore en file (ouvertes ou verrouillées, moins leur progression). */
+  remaining: number;
+  /** delivered + remaining : la demande totale du besoin. */
+  total: number;
+  /** Dernier mouvement du besoin (mise en file, prise ou livraison). */
+  updatedAt: string;
+}
+
 /** Émoji par compétence de récolte. */
 export const SKILL_ICONS: Record<string, string> = {
   mining: "⛏️",

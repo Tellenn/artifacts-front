@@ -10,7 +10,7 @@ import {
   ItemEffect,
   RecipeIngredient,
 } from "@/types/bank";
-import { WorkChunk } from "@/types/gathering";
+import { WorkChunk, WorkProgress } from "@/types/gathering";
 import { ArtifactsMap } from "@/types/map";
 import { MerchantItem, MerchantItemsPage } from "@/types/merchant";
 import { MonsterData, MonsterSummary, ResourceData } from "@/types/tile-content";
@@ -76,6 +76,15 @@ export async function fetchBank(): Promise<BankReport> {
 
 export async function fetchGatheringTasks(): Promise<WorkChunk[]> {
   return backendGet<WorkChunk[]>("/report/queue", 10);
+}
+
+/**
+ * Progression cumulée de chaque besoin en matériau (chunks terminés inclus),
+ * pour que la barre des tâches de récolte ne retombe pas à zéro quand un chunk
+ * se termine.
+ */
+export async function fetchQueueProgress(): Promise<WorkProgress[]> {
+  return backendGet<WorkProgress[]>("/report/queue/progress", 10);
 }
 
 // Catalogue d'achat des marchands fixes, paginé côté backend. Revalidation

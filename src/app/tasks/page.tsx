@@ -2,12 +2,14 @@ import {
   fetchCharacters,
   fetchGatheringTasks,
   fetchItemCatalog,
+  fetchQueueProgress,
   fetchResource,
 } from "@/lib/api";
 import {
   SKILL_FALLBACK_ICON,
   SKILL_ICONS,
   WorkChunk,
+  WorkProgress,
 } from "@/types/gathering";
 import {
   CharacterStatus,
@@ -22,8 +24,11 @@ interface QueueGroup {
   itemCode: string;
   itemName: string;
   chunks: WorkChunk[];
-  target: number;
-  banked: number;
+  /** Unités déjà livrées, chunks terminés inclus (registre du backend). */
+  delivered: number;
+  /** Demande totale suivie : livré + restant. */
+  total: number;
+  /** Restant des chunks verrouillés : en cours de récolte, pas encore livré. */
   reserved: number;
   skill: string | null;
   /** Les objectifs finaux servis par ce matériau, agrégés. */
@@ -43,12 +48,26 @@ export default async function TasksPage() {
   try {
     // Les sources sont indépendantes : la file de travail reste consultable
     // même si l'API du jeu (personnages) ou le catalogue ne répond pas.
-    const [queue, crew, catalog] = await Promise.all([
+    const [queue, progress, crew, catalog] = await Promise.all([
       fetchGatheringTasks(),
+      fetchQueueProgress().catch(() => [] as WorkProgress[]),
       fetchCharacters().catch(() => [] as CharacterStatus[]),
       fetchItemCatalog().catch(() => new Map()),
     ]);
     characters = crew;
+
+    // Registre cumulatif par matériau : le backend suit chaque besoin
+    // (demandeur, item, objectif) et le front agrège par item pour la carte.
+    const advancedByCode = new Map<string, { delivered: number; total: number }>();
+    for (const need of progress) {
+      const advanced = advancedByCode.get(need.itemCode) ?? {
+        delivered: 0,
+        total: 0,
+      };
+      advanced.delivered += need.delivered;
+      advanced.total += need.total;
+      advancedByCode.set(need.itemCode, advanced);
+    }
 
     const byCode = new Map<string, WorkChunk[]>();
     for (const chunk of queue) {
@@ -72,15 +91,21 @@ export default async function TasksPage() {
       for (const chunk of chunks) {
         if (chunk.goal) goals.set(chunk.goal, (goals.get(chunk.goal) ?? 0) + chunk.quantity);
       }
+      const advanced = advancedByCode.get(itemCode);
       return {
         itemCode,
         itemName: itemName(itemCode, catalog),
         chunks,
-        target: chunks.reduce((sum, chunk) => sum + chunk.quantity, 0),
-        banked: chunks.reduce((sum, chunk) => sum + chunk.banked, 0),
+        // Sans le registre (backend plus ancien), on retombe sur la file seule.
+        delivered:
+          advanced?.delivered ??
+          chunks.reduce((sum, chunk) => sum + chunk.banked, 0),
+        total:
+          advanced?.total ??
+          chunks.reduce((sum, chunk) => sum + chunk.quantity, 0),
         reserved: chunks
           .filter((chunk) => chunk.state === "LOCKED")
-          .reduce((sum, chunk) => sum + chunk.quantity, 0),
+          .reduce((sum, chunk) => sum + (chunk.quantity - chunk.banked), 0),
         skill: skillByCode.get(itemCode) ?? null,
         goals: [...goals.entries()].map(([code, quantity]) => ({
           code,
@@ -163,9 +188,9 @@ function SectionHeading({ title, hint }: SectionHeadingProps) {
 }
 
 function QueueGroupCard({ group }: { group: QueueGroup }) {
-  const bankedPct = group.target > 0 ? (group.banked / group.target) * 100 : 0;
-  const reservedPct = group.target > 0 ? (group.reserved / group.target) * 100 : 0;
-  const progressPct = Math.round(bankedPct);
+  const deliveredPct = group.total > 0 ? (group.delivered / group.total) * 100 : 0;
+  const reservedPct = group.total > 0 ? (group.reserved / group.total) * 100 : 0;
+  const progressPct = Math.round(deliveredPct);
   const locked = group.chunks.filter((chunk) => chunk.state === "LOCKED").length;
   const goalNames = new Map(group.goals.map((goal) => [goal.code, goal.name]));
 
@@ -183,9 +208,10 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
             ) : (
               <span>récolte</span>
             )}{" "}
-            · objectif{" "}
+            ·{" "}
             <span className="font-mono tabular-nums">
-              {group.target.toLocaleString("fr-FR")}
+              {group.delivered.toLocaleString("fr-FR")} /{" "}
+              {group.total.toLocaleString("fr-FR")}
             </span>{" "}
             · {group.chunks.length} chunk{group.chunks.length > 1 ? "s" : ""}
           </p>
@@ -195,25 +221,25 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
         </span>
       </header>
 
-      {/* Barre segmentée : produit / réservé / restant */}
+      {/* Barre segmentée : livré / en cours / restant */}
       <div
         className="flex h-2 w-full gap-[2px] rounded-full overflow-hidden bg-gray-950"
         role="meter"
         aria-valuemin={0}
-        aria-valuemax={group.target}
-        aria-valuenow={group.banked}
+        aria-valuemax={group.total}
+        aria-valuenow={group.delivered}
         aria-label={`Progression de ${group.itemName}`}
       >
-        {bankedPct > 0 && (
+        {deliveredPct > 0 && (
           <div
             className="bg-emerald-500 rounded-full"
-            style={{ width: `${Math.min(bankedPct, 100)}%` }}
+            style={{ width: `${Math.min(deliveredPct, 100)}%` }}
           />
         )}
         {reservedPct > 0 && (
           <div
             className="bg-amber-500 rounded-full"
-            style={{ width: `${Math.min(reservedPct, 100)}%` }}
+            style={{ width: `${Math.min(reservedPct, 100 - deliveredPct)}%` }}
           />
         )}
         <div className="flex-1 bg-gray-800 rounded-full" />
@@ -236,15 +262,15 @@ function QueueGroupCard({ group }: { group: QueueGroup }) {
 
       <p className="text-xs text-gray-400 font-mono tabular-nums">
         <span className="text-emerald-400">
-          ● {group.banked.toLocaleString("fr-FR")} produit
+          ● {group.delivered.toLocaleString("fr-FR")} livré
         </span>
         {" · "}
         <span className="text-amber-400">
-          ● {group.reserved.toLocaleString("fr-FR")} réservé ({locked})
+          ● {group.reserved.toLocaleString("fr-FR")} en cours ({locked})
         </span>
         {" · "}
         <span className="text-gray-500">
-          ● {Math.max(group.target - group.banked, 0).toLocaleString("fr-FR")} restant
+          ● {Math.max(group.total - group.delivered, 0).toLocaleString("fr-FR")} restant
         </span>
       </p>
 
