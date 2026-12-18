@@ -8,6 +8,7 @@ import http from "node:http";
 const PORT = Number(process.env.MOCK_BACKEND_PORT ?? 8899);
 
 let historyMode = "ok";
+let simulationMode = "ok";
 
 const ACTIVITY = [
   {
@@ -97,6 +98,68 @@ function json(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
+const LOADOUT_SLOTS = [
+  "weapon",
+  "rune",
+  "shield",
+  "helmet",
+  "body_armor",
+  "leg_armor",
+  "boots",
+  "ring1",
+  "ring2",
+  "amulet",
+  "artifact1",
+  "artifact2",
+  "artifact3",
+];
+
+/** Le `SimulationView` post-spec 003 (ou sa forme d'avant quand `legacy`). */
+function simulationView(runs) {
+  const battles = Number.isInteger(runs) && runs > 0 ? runs : 100;
+  const wins = Math.min(60, battles);
+  const view = {
+    characterName: "Renoir",
+    monsterName: "Chicken",
+    battles,
+    wins,
+    losses: battles - wins,
+    winRate: (wins / battles) * 100,
+    hpLeftLowest: 0,
+    hpLeftMean: 4.2,
+    hpLeftHighest: 11,
+    turnsToWinMean: 4.5,
+    consumablesTaken: 0,
+    executionMillis: 12,
+    xpMean: 1.5,
+    goldMean: 0.2,
+    drops: { feather: 3 },
+    sampleBattle: {
+      won: false,
+      turns: 5,
+      hpLeft: 0,
+      consumablesTaken: 0,
+      xp: 0,
+      gold: 0,
+      drops: {},
+      log: [],
+    },
+  };
+  // "legacy" : la réponse d'un backend d'avant le loadout echo.
+  if (simulationMode !== "legacy") {
+    view.loadout = {
+      slots: LOADOUT_SLOTS.map((slot) => ({
+        slot,
+        code: slot === "weapon" ? "wooden_stick" : null,
+        name: slot === "weapon" ? "Wooden Stick" : null,
+        source: "WORN",
+      })),
+      potions: [],
+    };
+  }
+  return view;
+}
+
 function readBody(request) {
   return new Promise((resolve) => {
     let raw = "";
@@ -121,6 +184,7 @@ const server = http.createServer(async (request, response) => {
   if (request.method === "POST" && path === "/__control") {
     const body = await readBody(request);
     if (typeof body.history === "string") historyMode = body.history;
+    if (typeof body.simulation === "string") simulationMode = body.simulation;
     response.writeHead(204);
     response.end();
     return;
@@ -146,6 +210,11 @@ const server = http.createServer(async (request, response) => {
       size: 100,
       pages: 1,
     });
+  }
+
+  if (path === "/simulation/local") {
+    const body = await readBody(request);
+    return json(response, 200, simulationView(Number(body.runs)));
   }
 
   if (path.startsWith("/commands/")) return json(response, 200, []);

@@ -387,7 +387,8 @@ const toolbarClass =
   "rounded-lg border border-gray-700 px-3 py-1.5 text-sm text-gray-300 transition-colors hover:border-gray-500 hover:text-white disabled:opacity-40";
 
 function SimulationResult({ view }: { view: SimulationView }) {
-  const drops = Object.entries(view.drops);
+  const drops = Object.entries(view.drops ?? {});
+  const sampleLog = view.sampleBattle.log ?? [];
 
   return (
     <div className="space-y-3 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
@@ -429,30 +430,39 @@ function SimulationResult({ view }: { view: SimulationView }) {
         </p>
       )}
 
-      <div className="rounded-lg border border-gray-800 bg-gray-950 p-3 text-xs">
-        <p className="mb-1 font-medium text-gray-300">Stuff simulé</p>
-        <div className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
-          {view.loadout.slots.map((slot) => (
-            <p key={slot.slot} className="flex justify-between gap-2">
-              <span className="text-gray-500">{slot.slot}</span>
-              <span className={slot.code ? "text-gray-200" : "text-gray-600"}>
-                {slot.name ?? "(vide)"}
-                {slot.source === "OVERLAY" && (
-                  <span className="ml-1 text-sky-400">(overlay)</span>
-                )}
-              </span>
+      {view.loadout ? (
+        <div className="rounded-lg border border-gray-800 bg-gray-950 p-3 text-xs">
+          <p className="mb-1 font-medium text-gray-300">Stuff simulé</p>
+          <div className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
+            {view.loadout.slots.map((slot) => (
+              <p key={slot.slot} className="flex justify-between gap-2">
+                <span className="text-gray-500">{slot.slot}</span>
+                <span className={slot.code ? "text-gray-200" : "text-gray-600"}>
+                  {slot.name ?? "(vide)"}
+                  {slot.source === "OVERLAY" && (
+                    <span className="ml-1 text-sky-400">(overlay)</span>
+                  )}
+                </span>
+              </p>
+            ))}
+          </div>
+          {view.loadout.potions.length > 0 && (
+            <p className="mt-1 text-gray-400">
+              Potions :{" "}
+              {view.loadout.potions
+                .map((potion) => `${potion.name} ×${potion.quantity}`)
+                .join(" · ")}
             </p>
-          ))}
+          )}
         </div>
-        {view.loadout.potions.length > 0 && (
-          <p className="mt-1 text-gray-400">
-            Potions :{" "}
-            {view.loadout.potions
-              .map((potion) => `${potion.name} ×${potion.quantity}`)
-              .join(" · ")}
-          </p>
-        )}
-      </div>
+      ) : (
+        // Un backend plus ancien que le front omet le loadout : le résultat
+        // reste lisible, la page ne tombe pas.
+        <p className="text-xs text-amber-400">
+          Stuff simulé indisponible : le backend ne l&apos;a pas renvoyé
+          (version plus ancienne que le front ?).
+        </p>
+      )}
 
       <div className="rounded-lg border border-gray-800 bg-gray-950 p-3 text-xs">
         <p className="mb-1 font-medium text-gray-300">
@@ -465,9 +475,9 @@ function SimulationResult({ view }: { view: SimulationView }) {
             {view.sampleBattle.xp} XP · {view.sampleBattle.gold} or
           </span>
         </p>
-        {view.sampleBattle.log.length > 0 ? (
+        {sampleLog.length > 0 ? (
           <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap text-gray-400">
-            {view.sampleBattle.log.join("\n")}
+            {sampleLog.join("\n")}
           </pre>
         ) : (
           <p className="text-gray-600">
