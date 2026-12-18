@@ -162,3 +162,19 @@ Le backend `artifacts-client` n'expose plus `/characters`, `/bank`,
   `GET /characters/objectives`.
 - Au retour de l'endpoint : réintroduire la ligne objectif sur les cartes et le
   détail, via le même map `{name: label}` qu'avant.
+
+## 11. Navigation compacte et mobile
+
+**Statut :** fait (lint, build, 20 tests Playwright)
+
+- Menu desktop réduit à cinq entrées : Personnages (Tâches empilées dessous),
+  Carte, Banque, Échanges (Grand Exchange + Marchand), Outils
+  (Ops, Ordres, Simulation, Réglages).
+- Barre mobile : quatre onglets (Personnages, Carte, Banque, Échanges) plus
+  une feuille « Plus » pour le reste. La tab bar n'est plus scrollable
+  horizontalement (remplace la note de la §8).
+- Historique : bouton sur la page Personnages ouvrant une modale native,
+  chargée à la demande (`/api/report/history`) et sans requête au chargement.
+- Anciennes adresses conservées en redirections 307 : `/tasks`,
+  `/history`, `/grand-exchange`, `/merchant`.
+- Spécification et plan : `artifacts-client/specs/002-compact-mobile-nav/`.

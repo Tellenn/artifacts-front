@@ -2,35 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { OverflowSheet } from "@/components/OverflowSheet";
+import { ToolsMenu } from "@/components/ToolsMenu";
 import { useRealtimeError, useRealtimeStatus } from "@/lib/realtime";
 import { useReportStreamError, useReportStreamStatus } from "@/lib/report-stream";
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: string;
-  /** Préfixes de routes supplémentaires rattachés à cet onglet. */
-  match: string[];
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Personnages", icon: "⚔️", match: ["/characters"] },
-  { href: "/map", label: "Carte", icon: "🗺️", match: [] },
-  { href: "/bank", label: "Banque", icon: "🏦", match: [] },
-  { href: "/tasks", label: "Tâches", icon: "📋", match: [] },
-  { href: "/history", label: "Historique", icon: "📜", match: [] },
-  { href: "/grand-exchange", label: "Grand Exchange", icon: "📈", match: [] },
-  { href: "/merchant", label: "Marchand", icon: "🛒", match: [] },
-  { href: "/ops", label: "Ops", icon: "🛠️", match: [] },
-  { href: "/commands", label: "Ordres", icon: "🎮", match: [] },
-  { href: "/simulation", label: "Simulation", icon: "🎲", match: [] },
-  { href: "/settings", label: "Réglages", icon: "⚙️", match: [] },
-];
-
-function isActive(item: NavItem, pathname: string): boolean {
-  if (pathname === item.href) return true;
-  return item.match.some((prefix) => pathname.startsWith(prefix));
-}
+import {
+  DESKTOP_PRIMARY,
+  MOBILE_TABS,
+  OVERFLOW_GROUPS,
+  isDestinationActive,
+} from "@/lib/navigation";
 
 /** Pastille d'état du temps réel : le flux SSE backend prime, sinon le WSS jeu. */
 function RealtimeIndicator() {
@@ -47,7 +28,7 @@ function RealtimeIndicator() {
 
   if (status === "off") {
     return (
-      <span className="hidden lg:block text-xs text-gray-500">
+      <span className="hidden lg:block text-xs text-gray-400">
         Actualisé toutes les 10s
       </span>
     );
@@ -81,54 +62,66 @@ export function NavBar() {
     <>
       {/* Barre supérieure — brand toujours visible, liens sur desktop */}
       <header className="sticky top-0 z-40 border-b border-gray-800 bg-gray-950/90 backdrop-blur">
-        <nav className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 h-14">
-          <Link href="/" className="font-bold tracking-tight">
+        <nav
+          aria-label="Navigation principale"
+          className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 h-14"
+        >
+          <Link href="/" className="font-bold tracking-tight text-white">
             ⚔️ Artifacts MMO
           </Link>
-          <div className="hidden md:flex items-center gap-1">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive(item, pathname) ? "page" : undefined}
-                className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                  isActive(item, pathname)
-                    ? "bg-gray-800 text-white"
-                    : "text-gray-400 hover:text-white"
-                }`}
-              >
-                <span className="mr-1.5" aria-hidden>
-                  {item.icon}
-                </span>
-                {item.label}
-              </Link>
-            ))}
+          <div data-testid="desktop-nav" className="hidden md:flex items-center gap-1">
+            {DESKTOP_PRIMARY.map((item) => {
+              const active = isDestinationActive(item, pathname);
+              return item.children ? (
+                <ToolsMenu key={`${item.id}-${pathname}`} item={item} active={active} />
+              ) : (
+                <Link
+                  key={item.id}
+                  href={item.href ?? "/"}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                    active
+                      ? "bg-gray-800 text-white"
+                      : "text-gray-400 hover:text-white"
+                  }`}
+                >
+                  <span className="mr-1.5" aria-hidden>
+                    {item.icon}
+                  </span>
+                  {item.label}
+                </Link>
+              );
+            })}
           </div>
           <RealtimeIndicator />
         </nav>
       </header>
 
-      {/* Tab bar mobile — fixée en bas */}
+      {/* Tab bar mobile — fixée en bas, jamais défilante horizontalement */}
       <nav
-        aria-label="Navigation principale"
-        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-gray-800 bg-gray-950/95 backdrop-blur"
+        aria-label="Navigation mobile"
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-gray-800 bg-gray-950/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="flex overflow-x-auto">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive(item, pathname) ? "page" : undefined}
-              className={`flex min-w-16 flex-1 shrink-0 flex-col items-center gap-0.5 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] text-xs ${
-                isActive(item, pathname) ? "text-white" : "text-gray-500"
-              }`}
-            >
-              <span className="text-lg leading-none" aria-hidden>
-                {item.icon}
-              </span>
-              {item.label}
-            </Link>
-          ))}
+        <div className="flex">
+          {MOBILE_TABS.map((item) => {
+            const active = isDestinationActive(item, pathname);
+            return (
+              <Link
+                key={item.id}
+                href={item.href ?? "/"}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 min-w-16 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs ${
+                  active ? "text-white" : "text-gray-400"
+                }`}
+              >
+                <span className="text-lg leading-none" aria-hidden>
+                  {item.icon}
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
+          <OverflowSheet key={pathname} groups={OVERFLOW_GROUPS} />
         </div>
       </nav>
     </>

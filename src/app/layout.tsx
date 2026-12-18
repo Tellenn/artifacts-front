@@ -36,8 +36,8 @@ export default function RootLayout({
         <AutoRefresh />
         <RealtimeBoot />
         <ReportStreamBoot />
-        {/* pb : dégage la tab bar mobile fixée en bas */}
-        <div className="flex-1 pb-16 md:pb-0">{children}</div>
+        {/* pb : dégage la tab bar mobile fixée en bas (+ safe area) */}
+        <div className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
       </body>
     </html>
   );

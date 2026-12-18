@@ -163,7 +163,9 @@ export async function fetchMerchantSellReports(): Promise<ManualTaskReport[]> {
 
 // L'API publique Artifacts MMO est distincte du backend : elle sert les
 // données de cartes et de catalogue (statiques) sans authentification.
-const ARTIFACTS_PUBLIC_API = "https://api.artifactsmmo.com";
+// Surchargeable en test pour rester hors réseau.
+const ARTIFACTS_PUBLIC_API =
+  process.env.ARTIFACTS_PUBLIC_API ?? "https://api.artifactsmmo.com";
 
 /**
  * Header Authorization pour l'API Artifacts si l'utilisateur a enregistré sa

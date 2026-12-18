@@ -1,5 +1,8 @@
+import { Suspense } from "react";
 import { fetchAllMaps, fetchCharacters, fetchObjectives } from "@/lib/api";
 import { LiveCharacterCard } from "@/components/LiveCharacterCard";
+import { TasksSection } from "@/components/TasksSection";
+import { HistoryDialog } from "@/components/HistoryDialog";
 import { CharacterStatus } from "@/types/character";
 import { ArtifactsMap } from "@/types/map";
 import { buildMapLookup, getNeighborhood } from "@/lib/maps";
@@ -7,7 +10,13 @@ import { resolveTileContents } from "@/lib/tile-content";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+interface DashboardPageProps {
+  searchParams: Promise<{ section?: string; history?: string }>;
+}
+
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
+  const params = await searchParams;
+
   let characters: CharacterStatus[] = [];
   let maps: ArtifactsMap[] = [];
   let objectives = new Map<string, string>();
@@ -39,8 +48,20 @@ export default async function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-gray-950 text-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        <h1 className="text-xl font-bold tracking-tight">⚔️ Personnages</h1>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-bold tracking-tight">⚔️ Personnages</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="#taches"
+              className="flex min-h-11 items-center rounded-lg border border-gray-700 px-3 text-sm text-gray-300 transition-colors hover:border-gray-500 hover:text-white"
+            >
+              📋 Tâches
+            </a>
+            <HistoryDialog initialOpen={params.history === "1"} />
+          </div>
+        </div>
+
         {error ? (
           <div className="bg-red-900/40 border border-red-700 rounded-xl p-6 text-center">
             <p className="text-red-400 font-medium">Impossible de contacter le backend</p>
@@ -50,7 +71,7 @@ export default async function DashboardPage() {
         ) : characters.length === 0 ? (
           <p className="text-gray-500 text-center mt-20">Aucun personnage trouvé.</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          <div data-testid="crew-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {characters.map((char) => (
               <LiveCharacterCard
                 key={char.name}
@@ -62,6 +83,16 @@ export default async function DashboardPage() {
             ))}
           </div>
         )}
+
+        <Suspense
+          fallback={
+            <p className="rounded-xl border border-gray-800 bg-gray-900 px-4 py-6 text-center text-sm text-gray-500">
+              Chargement des tâches…
+            </p>
+          }
+        >
+          <TasksSection focusOnMount={params.section === "taches"} />
+        </Suspense>
       </div>
     </main>
   );
