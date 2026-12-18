@@ -178,3 +178,22 @@ Le backend `artifacts-client` n'expose plus `/characters`, `/bank`,
 - Anciennes adresses conservées en redirections 307 : `/tasks`,
   `/history`, `/grand-exchange`, `/merchant`.
 - Spécification et plan : `artifacts-client/specs/002-compact-mobile-nav/`.
+
+## 12. Fiche d'objet du marchand
+
+**Statut :** fait (lint, build, 37 tests Playwright)
+
+- Dans le Marchand (onglets Achat et Vente), chaque code d'item est un bouton
+  « Détails de … » : popover au survol sur pointeur, feuille en bas de l'écran
+  quand la largeur est < 768 px ou que l'ouverture vient d'un toucher.
+- Contenu toujours servi par le catalogue du backend (relais same-origin
+  `/api/report/items?codes=`) : jamais de stat inventée ni traduite ; effets et
+  conditions affichés tels quels, états vides explicites, fabrication en
+  résumé repliable, « Détails indisponibles » si le code est inconnu ou le
+  catalogue en panne.
+- Au clavier, Tab sur le déclencheur ouvre la fiche ; Échap la ferme et rend le
+  focus. Une fiche ouverte au clavier survit à la sortie du pointeur, une fiche
+  ouverte au survol se ferme.
+- Aucun achat ni vente n'est déclenché par l'ouverture ou la fermeture d'une
+  fiche.
+- Spécification et plan : `artifacts-client/specs/006-merchant-item-tooltip/`.

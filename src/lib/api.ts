@@ -241,8 +241,10 @@ interface PublicItem {
  * niveau…) que `/report/bank` ne renvoie pas. Revalidation 1 h : le cache
  * backend est resynchronisé au boot.
  */
-export async function fetchItemCatalog(): Promise<Map<string, ItemCatalogEntry>> {
-  const items = await backendGet<PublicItem[]>("/report/items", 3600);
+export async function fetchItemCatalog(
+  revalidate = 3600,
+): Promise<Map<string, ItemCatalogEntry>> {
+  const items = await backendGet<PublicItem[]>("/report/items", revalidate);
   const catalog = new Map<string, ItemCatalogEntry>();
 
   for (const item of items) {

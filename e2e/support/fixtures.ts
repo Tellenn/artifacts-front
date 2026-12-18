@@ -7,6 +7,18 @@ export const DESKTOP = { width: 1280, height: 800 } as const;
 export const MOCK_CONTROL_URL = "http://127.0.0.1:8899/__control";
 
 export type HistoryMode = "ok" | "empty" | "error";
+export type CatalogMode = "ok" | "error";
+
+/** Pilote l'état du catalogue d'items servi par le faux backend. */
+export async function setCatalogMode(
+  request: APIRequestContext,
+  mode: CatalogMode,
+): Promise<void> {
+  const response = await request.post(MOCK_CONTROL_URL, {
+    data: { catalog: mode },
+  });
+  expect(response.ok()).toBeTruthy();
+}
 
 /** Pilote l'état de l'historique servi par le faux backend. */
 export async function setHistoryMode(

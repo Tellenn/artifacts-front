@@ -9,6 +9,7 @@ const PORT = Number(process.env.MOCK_BACKEND_PORT ?? 8899);
 
 let historyMode = "ok";
 let simulationMode = "ok";
+let catalogMode = "ok";
 
 const ACTIVITY = [
   {
@@ -89,8 +90,78 @@ const PROGRESS = [
 
 const MERCHANT_ITEMS = [
   { code: "copper_ore", npc: "forge", currency: "gold", buyPrice: 10, sellPrice: 5 },
+  { code: "copper_helmet", npc: "forge", currency: "gold", buyPrice: 50, sellPrice: 25 },
   { code: "iron_ore", npc: "mine", currency: "gold", buyPrice: 20, sellPrice: 12 },
   { code: "coal", npc: "forge", currency: "gold", buyPrice: null, sellPrice: 3 },
+  { code: "mystery_relic", npc: "wandering_merchant", currency: "gold", buyPrice: 999, sellPrice: 1 },
+];
+
+/**
+ * Catalogue d'items (`GET /report/items`) : un objet d'équipement complet
+ * (effets, conditions, recette), des matériaux sans effet, et volontairement
+ * aucun `mystery_relic` pour l'état « détails indisponibles ».
+ */
+const ITEM_CATALOG = [
+  {
+    name: "Copper ore",
+    code: "copper_ore",
+    level: 1,
+    type: "resource",
+    subtype: "",
+    description: "Minerai de cuivre brut.",
+    conditions: [],
+    effects: [],
+    craft: null,
+    tradeable: true,
+    recyclable: false,
+  },
+  {
+    name: "Copper helmet",
+    code: "copper_helmet",
+    level: 5,
+    type: "armor",
+    subtype: "helmet",
+    description: "Un casque de cuivre simple.",
+    conditions: [{ code: "level", operator: "gte", value: 5 }],
+    effects: [
+      { code: "attack", value: 5, description: "Attack" },
+      { code: "earth_resistance", value: 3, description: null },
+    ],
+    craft: {
+      skill: "gearcrafting",
+      level: 3,
+      items: [{ code: "copper_ore", quantity: 6 }],
+      quantity: 1,
+    },
+    tradeable: true,
+    recyclable: false,
+  },
+  {
+    name: "Iron ore",
+    code: "iron_ore",
+    level: 2,
+    type: "resource",
+    subtype: "",
+    description: "Minerai de fer.",
+    conditions: [],
+    effects: [],
+    craft: null,
+    tradeable: true,
+    recyclable: false,
+  },
+  {
+    name: "Coal",
+    code: "coal",
+    level: 1,
+    type: "resource",
+    subtype: "",
+    description: "Charbon.",
+    conditions: [],
+    effects: [],
+    craft: null,
+    tradeable: true,
+    recyclable: false,
+  },
 ];
 
 function json(response, status, body) {
@@ -185,6 +256,7 @@ const server = http.createServer(async (request, response) => {
     const body = await readBody(request);
     if (typeof body.history === "string") historyMode = body.history;
     if (typeof body.simulation === "string") simulationMode = body.simulation;
+    if (typeof body.catalog === "string") catalogMode = body.catalog;
     response.writeHead(204);
     response.end();
     return;
@@ -200,7 +272,17 @@ const server = http.createServer(async (request, response) => {
   if (path === "/report/objectives") return json(response, 200, []);
   if (path === "/report/queue") return json(response, 200, QUEUE);
   if (path === "/report/queue/progress") return json(response, 200, PROGRESS);
-  if (path === "/report/items") return json(response, 200, []);
+  if (path === "/report/items") {
+    if (catalogMode === "error") return json(response, 500, { error: "boom" });
+    const code = url.searchParams.get("code");
+    const type = url.searchParams.get("type");
+    const items = ITEM_CATALOG.filter(
+      (item) =>
+        (code === null || item.code === code) &&
+        (type === null || item.type === type),
+    );
+    return json(response, 200, items);
+  }
   if (path === "/report/bank") return json(response, 200, { gold: 1000, items: [] });
   if (path === "/report/merchant-items") {
     return json(response, 200, {

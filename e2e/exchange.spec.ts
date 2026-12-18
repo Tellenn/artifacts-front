@@ -26,7 +26,11 @@ test.describe("page Échanges", () => {
     page.on("request", (request) => {
       const url = request.url();
       if (
-        (url.includes("/report/") && !url.includes("/report/stream")) ||
+        (url.includes("/report/") &&
+          !url.includes("/report/stream") &&
+          // Le catalogue d'items est chargé une fois par visite pour les
+          // fiches d'objet : ce n'est pas un refetch dû à la bascule.
+          !url.includes("/report/items")) ||
         url.includes("artifactsmmo.com")
       ) {
         requests.push(url);

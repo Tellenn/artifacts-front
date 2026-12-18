@@ -1,13 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   MerchantActionResult,
   submitMerchantBuy,
   submitMerchantSell,
 } from "@/app/merchant/actions";
-import { MerchantOfferView, MerchantSellOfferView } from "@/types/merchant";
+import { ItemDetailCard } from "@/components/ItemDetailCard";
+import { ItemDetailPopover } from "@/components/ItemDetailPopover";
+import { ItemDetailSheet } from "@/components/ItemDetailSheet";
+import { useItemCatalog } from "@/hooks/use-item-catalog";
+import {
+  CardOpenedBy,
+  CardPresentation,
+  MerchantOfferView,
+  MerchantSellOfferView,
+} from "@/types/merchant";
 
 function currencyLabel(currency: string): string {
   return currency === "gold" ? "or" : currency;
@@ -31,6 +40,12 @@ interface Sort {
   key: SortKey;
   dir: 1 | -1;
 }
+
+/** Fiche ouverte : la présentation active plus la ligne et le code qu'elle décrit. */
+type OpenCard = Omit<CardPresentation, "item"> & {
+  code: string;
+  rowKey: string;
+};
 
 function buyValue(offer: MerchantOfferView, key: SortKey): string | number | null {
   switch (key) {
@@ -151,6 +166,80 @@ export function MerchantCatalog({
     (MerchantActionResult & { code: string }) | null
   >(null);
 
+  const titleId = useId();
+  const summaryId = useId();
+  const cardId = useId();
+  const lastPointerType = useRef<string>("mouse");
+  const suppressFocusOpen = useRef(false);
+  const [card, setCard] = useState<OpenCard | null>(null);
+  const codes = useMemo(
+    () => [...new Set([...offers, ...sellOffers].map((offer) => offer.code))],
+    [offers, sellOffers],
+  );
+  const itemState = useItemCatalog(codes);
+
+  /** Ouvre la fiche d'une ligne ; la présentation dépend de la largeur et du doigt. */
+  function openCard(
+    trigger: HTMLElement,
+    openedBy: CardOpenedBy,
+    code: string,
+    rowKey: string,
+  ) {
+    const sheet = openedBy === "touch" || window.innerWidth < 768;
+    setCard({
+      mode: sheet ? "sheet" : "popover",
+      openedBy,
+      open: true,
+      craftExpanded: false,
+      trigger,
+      code,
+      rowKey,
+    });
+  }
+
+  function closeCard() {
+    // La fermeture rend le focus au déclencheur : ce focus ne doit pas rouvrir
+    // la fiche (une seule fois, jusqu'à la prochaine interaction).
+    suppressFocusOpen.current = true;
+    setCard(null);
+  }
+
+  // Une nouvelle interaction annule la suppression de focus en attente.
+  useEffect(() => {
+    function reset() {
+      suppressFocusOpen.current = false;
+    }
+    document.addEventListener("pointerdown", reset);
+    document.addEventListener("keydown", reset);
+    return () => {
+      document.removeEventListener("pointerdown", reset);
+      document.removeEventListener("keydown", reset);
+    };
+  }, []);
+
+  // Popover non modal : un clic ailleurs ou Échap le ferme.
+  useEffect(() => {
+    if (card?.mode !== "popover") return;
+    function handlePointerDown(event: PointerEvent) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-item-card-root]")
+      ) {
+        return;
+      }
+      setCard(null);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setCard(null);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [card]);
+
   function toggleSort(key: SortKey) {
     setSort((current) =>
       current.key === key
@@ -163,6 +252,7 @@ export function MerchantCatalog({
     setTab(next);
     // Les colonnes diffèrent d'un onglet à l'autre : tri par défaut partagé.
     setSort({ key: "code", dir: 1 });
+    closeCard();
   }
 
   function header(label: string, key: SortKey) {
@@ -195,6 +285,110 @@ export function MerchantCatalog({
       ),
     [sellOffers, query, sort],
   );
+
+  /** La cellule « Item » : un bouton qui ouvre la fiche de la ligne. */
+  function itemTrigger(offer: { code: string; npc: string }) {
+    const rowKey = offerKey(offer);
+    const item = itemState(offer.code);
+    const expanded = card?.open === true && card.rowKey === rowKey;
+
+    return (
+      <span
+        data-item-card-root
+        className="relative inline-flex"
+        onMouseEnter={(event) => {
+          const button = event.currentTarget.querySelector("button");
+          if (!button || window.innerWidth < 768) return;
+          if (
+            !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+          ) {
+            return;
+          }
+          openCard(button, "hover", offer.code, rowKey);
+        }}
+        onMouseLeave={() => {
+          if (card?.rowKey === rowKey && card.openedBy === "hover") closeCard();
+        }}
+      >
+        <button
+          type="button"
+          aria-label={
+            item.entry
+              ? `Détails de ${item.entry.name} (${offer.code})`
+              : `Détails de ${offer.code}`
+          }
+          aria-expanded={expanded}
+          aria-controls={expanded ? cardId : undefined}
+          aria-describedby={expanded ? summaryId : undefined}
+          onPointerDown={(event) => {
+            lastPointerType.current = event.pointerType || "mouse";
+          }}
+          onFocus={(event) => {
+            if (suppressFocusOpen.current) {
+              suppressFocusOpen.current = false;
+              return;
+            }
+            if (event.currentTarget.matches(":focus-visible")) {
+              openCard(event.currentTarget, "focus", offer.code, rowKey);
+            }
+          }}
+          onBlur={(event) => {
+            if (
+              card?.mode !== "popover" ||
+              card.rowKey !== rowKey ||
+              card.openedBy !== "focus"
+            ) {
+              return;
+            }
+            const next = event.relatedTarget;
+            if (
+              !(next instanceof Node) ||
+              !event.currentTarget.parentElement?.contains(next)
+            ) {
+              closeCard();
+            }
+          }}
+          onClick={(event) => {
+            // Clavier : le focus a déjà ouvert la fiche.
+            if (event.detail === 0) return;
+            const touch = lastPointerType.current !== "mouse";
+            if (!touch && window.innerWidth >= 768) return;
+            if (expanded) closeCard();
+            else {
+              openCard(
+                event.currentTarget,
+                touch ? "touch" : "focus",
+                offer.code,
+                rowKey,
+              );
+            }
+          }}
+          className="inline-flex min-h-11 min-w-11 items-center text-left underline-offset-2 hover:text-gray-200 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-400"
+        >
+          {offer.code}
+        </button>
+        {expanded && card?.mode === "popover" && card.trigger && (
+          <ItemDetailPopover
+            anchor={card.trigger}
+            cardId={cardId}
+            titleId={titleId}
+          >
+            <ItemDetailCard
+              item={item}
+              titleId={titleId}
+              summaryId={summaryId}
+              craftExpanded={card.craftExpanded}
+              onCraftExpandedChange={(expanded) =>
+                setCard((current) =>
+                  current ? { ...current, craftExpanded: expanded } : current,
+                )
+              }
+            />
+          </ItemDetailPopover>
+        )}
+      </span>
+    );
+  }
 
   async function handleBuy(offer: MerchantOfferView) {
     const key = offerKey(offer);
@@ -266,7 +460,10 @@ export function MerchantCatalog({
       <input
         type="search"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          if (card) closeCard();
+        }}
         placeholder="Rechercher un item ou un marchand…"
         aria-label="Rechercher un item ou un marchand"
         className="w-full max-w-sm rounded-lg border border-gray-700 bg-gray-950 px-3 py-1.5 text-sm focus:border-gray-500 focus:outline-none"
@@ -303,7 +500,9 @@ export function MerchantCatalog({
                     const pending = pendingKey === key;
                     return (
                       <tr key={key} className="border-t border-gray-800">
-                        <td className="py-1.5 pr-4 font-mono">{offer.code}</td>
+                        <td className="py-1.5 pr-4 font-mono">
+                          {itemTrigger(offer)}
+                        </td>
                         <td className="py-1.5 pr-4 text-gray-400">{offer.npc}</td>
                         <td className="py-1.5 pr-4 font-mono text-amber-300">
                           {offer.buyPrice} {currencyLabel(offer.currency)}
@@ -390,7 +589,9 @@ export function MerchantCatalog({
                     const pending = sellPendingKey === key;
                     return (
                       <tr key={key} className="border-t border-gray-800">
-                        <td className="py-1.5 pr-4 font-mono">{offer.code}</td>
+                        <td className="py-1.5 pr-4 font-mono">
+                          {itemTrigger(offer)}
+                        </td>
                         <td className="py-1.5 pr-4 text-gray-400">{offer.npc}</td>
                         <td className="py-1.5 pr-4 font-mono text-amber-300">
                           {offer.sellPrice} {currencyLabel(offer.currency)}
@@ -438,6 +639,27 @@ export function MerchantCatalog({
           )}
         </>
       )}
+
+      <ItemDetailSheet
+        open={card?.mode === "sheet"}
+        cardId={cardId}
+        titleId={titleId}
+        onClose={closeCard}
+      >
+        {card?.mode === "sheet" && (
+          <ItemDetailCard
+            item={itemState(card.code)}
+            titleId={titleId}
+            summaryId={summaryId}
+            craftExpanded={card.craftExpanded}
+            onCraftExpandedChange={(expanded) =>
+              setCard((current) =>
+                current ? { ...current, craftExpanded: expanded } : current,
+              )
+            }
+          />
+        )}
+      </ItemDetailSheet>
     </div>
   );
 }
