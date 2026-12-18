@@ -8,12 +8,15 @@ export type ManualOrder =
   | "GRIND"
   | "MERCHANT_SELL"
   | "MERCHANT_BUY"
-  | "GRAND_EXCHANGE";
+  | "GRAND_EXCHANGE"
+  | "CRAFT";
 
 /** Où en est un ordre manuel (`ManualTaskState`). */
 export type ManualTaskState =
   | "QUEUED"
   | "RUNNING"
+  /** Matériaux délégués à l'équipage : l'ordre réessaiera à une prochaine passe. */
+  | "WAITING"
   | "DONE"
   | "FAILED"
   | "CANCELLED";

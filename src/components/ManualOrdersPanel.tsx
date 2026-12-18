@@ -8,6 +8,7 @@ import { cancelManualOrder } from "@/app/commands/actions";
 const STATE_STYLES: Record<ManualTaskState, string> = {
   QUEUED: "bg-sky-500/15 text-sky-300",
   RUNNING: "bg-amber-500/15 text-amber-300",
+  WAITING: "bg-purple-500/15 text-purple-300",
   DONE: "bg-emerald-500/15 text-emerald-300",
   FAILED: "bg-red-500/15 text-red-300",
   CANCELLED: "bg-gray-500/15 text-gray-400",
@@ -47,7 +48,7 @@ function OrderRow({ report }: { report: ManualTaskReport }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const cancellable = report.state === "QUEUED";
+  const cancellable = report.state === "QUEUED" || report.state === "WAITING";
 
   async function handleCancel() {
     setPending(true);

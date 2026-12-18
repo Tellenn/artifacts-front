@@ -139,8 +139,8 @@ export const CHARACTER_META: Record<string, CharacterMeta> = {
   Renoir: { name: "Renoir", role: "crafter", skin: "men1" },
   Cloud: { name: "Cloud", role: "fighter", skin: "men2" },
   Aerith: { name: "Aerith", role: "alchemist", skin: "women1" },
-  Kepo: { name: "Kepo", role: "miner", skin: "women2" },
-  Gustave: { name: "Gustave", role: "woodworker", skin: "men3" },
+  Kepo: { name: "Kepo", role: "woodworker", skin: "women2" },
+  Tellenn: { name: "Tellenn", role: "miner", skin: "men3" },
 };
 
 export const ROLE_LABELS: Record<CharacterRole, string> = {

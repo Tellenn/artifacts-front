@@ -182,8 +182,8 @@ export async function fetchCharacters(): Promise<ArtifactsCharacter[]> {
 | Renoir | crafter | men1 |
 | Cloud | fighter | men2 |
 | Aerith | alchemist | women1 |
-| Kepo | miner | women2 |
-| Gustave | woodworker | men3 |
+| Kepo | woodworker | women2 |
+| Tellenn | miner | men3 |
 
 ---
 

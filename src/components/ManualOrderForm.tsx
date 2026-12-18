@@ -15,6 +15,7 @@ const KINDS: { value: ManualOrderKind; label: string }[] = [
   { value: "group-up", label: "Group-up (boss)" },
   { value: "grind", label: "Grinder un drop" },
   { value: "merchant-sell", label: "Vendre au marchand" },
+  { value: "craft", label: "Fabriquer un item" },
 ];
 
 /** Champs texte du formulaire, tous optionnels selon le type d'ordre. */
@@ -203,5 +204,10 @@ function needsMonster(kind: ManualOrderKind): boolean {
 }
 
 function needsCode(kind: ManualOrderKind): boolean {
-  return kind === "gather" || kind === "grind" || kind === "merchant-sell";
+  return (
+    kind === "gather" ||
+    kind === "grind" ||
+    kind === "merchant-sell" ||
+    kind === "craft"
+  );
 }

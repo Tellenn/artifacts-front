@@ -77,9 +77,11 @@ function outcomeOf(report: ManualTaskReport): CommandOutcome {
     report.detail ??
     (report.state === "DONE"
       ? "Ordre exécuté."
-      : report.state === "QUEUED" || report.state === "RUNNING"
-        ? `Ordre #${report.id} accepté (${report.state}).`
-        : `Ordre #${report.id} : ${report.state}.`);
+      : report.state === "WAITING"
+        ? `Ordre #${report.id} en attente de matériaux : la crew les récolte.`
+        : report.state === "QUEUED" || report.state === "RUNNING"
+          ? `Ordre #${report.id} accepté (${report.state}).`
+          : `Ordre #${report.id} : ${report.state}.`);
   return { ok, message, taskId: report.id, state: report.state };
 }
 
